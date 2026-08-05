@@ -50,6 +50,7 @@ dependencies:
   shimmer: ^3.0.0
   secure_application: ^4.1.0
   shared_preferences: ^2.5.5
+  freerasp: ^8.1.0
 
 dev_dependencies:
   flutter_test:

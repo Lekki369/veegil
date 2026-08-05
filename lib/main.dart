@@ -8,6 +8,11 @@ import 'core/routing/app_router.dart';
 import 'core/storage/local_transaction_cache.dart';
 import 'features/transactions/providers/transaction_repository_provider.dart';
 import 'features/home/providers/balance_obfuscation_provider.dart';
+import 'core/security/device_integrity_service.dart';
+
+/// Global navigator key used by the device integrity service to show
+/// security dialogs from anywhere in the app.
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +27,11 @@ void main() async {
   
   // Initialise SharedPreferences
   final sharedPreferences = await SharedPreferences.getInstance();
+
+  // Initialise device integrity checks (root/jailbreak, hooking, etc.)
+  await DeviceIntegrityService.instance.initialise(
+    navigatorKey: navigatorKey,
+  );
 
   runApp(
     ProviderScope(
