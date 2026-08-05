@@ -80,6 +80,16 @@ class LoginScreen extends HookConsumerWidget {
                                 UIFeedback.showError(context, 'Please fill in all fields.');
                                 return;
                               }
+                              // Validate phone: digits only, 10-15 characters
+                              final phoneRegex = RegExp(r'^\d{10,15}$');
+                              if (!phoneRegex.hasMatch(phone)) {
+                                UIFeedback.showError(context, 'Please enter a valid phone number (10-15 digits).');
+                                return;
+                              }
+                              if (password.length < 6) {
+                                UIFeedback.showError(context, 'Password must be at least 6 characters.');
+                                return;
+                              }
                               if (isSignUp.value) {
                                 ref.read(authNotifierProvider.notifier).signup(phone, password);
                               } else {

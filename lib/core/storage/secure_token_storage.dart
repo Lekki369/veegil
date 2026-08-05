@@ -4,9 +4,6 @@ class SecureTokenStorage {
   static const String _tokenKey = 'veegil_jwt_bearer_token';
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage(
-    aOptions: AndroidOptions(
-      encryptedSharedPreferences: true,
-    ),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock,
     ),

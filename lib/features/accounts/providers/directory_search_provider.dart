@@ -3,9 +3,25 @@ import '../models/directory_user_model.dart';
 import 'accounts_repository_provider.dart'; 
 
 // 1. The input state updated immediately by the UI on every keystroke
-final directorySearchQueryProvider = StateProvider.autoDispose<String>((ref) => '');
+final directorySearchQueryProvider = NotifierProvider.autoDispose<DirectorySearchQueryNotifier, String>(DirectorySearchQueryNotifier.new);
 
-// 2. The debounced network request
+class DirectorySearchQueryNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void updateQuery(String query) {
+    state = query;
+  }
+}
+
+// 2. Cached directory list — fetched once, shared across searches.
+//    Invalidate this provider to force a re-fetch.
+final _directoryListCacheProvider = FutureProvider.autoDispose<List<DirectoryUser>>((ref) async {
+  final repository = ref.watch(accountsRepositoryProvider);
+  return repository.fetchDirectory(limit: 50, offset: 0);
+});
+
+// 3. The debounced search that filters the cached list
 final directorySearchProvider = FutureProvider.autoDispose<List<DirectoryUser>>((ref) async {
   final query = ref.watch(directorySearchQueryProvider);
   
@@ -22,11 +38,9 @@ final directorySearchProvider = FutureProvider.autoDispose<List<DirectoryUser>>(
   // If the user typed a new character during the delay, abort this execution
   if (didDispose) throw Exception('Search cancelled due to new input');
 
-  final repository = ref.watch(accountsRepositoryProvider);
+  // Filter against the cached directory list
+  final allUsers = await ref.watch(_directoryListCacheProvider.future);
   
-  // Fetch the directory. (Since the API doesn't take a search query parameter,
-  // we fetch the paginated list and filter it locally).
-  final users = await repository.fetchDirectory(limit: 50, offset: 0);
-  
-  return users.where((u) => u.phoneNumber.contains(query)).toList();
+  return allUsers.where((u) => u.phoneNumber.contains(query)).toList();
 });
+

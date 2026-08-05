@@ -3,6 +3,7 @@ import '../../../core/models/pagination/paginated_response.dart';
 import '../../../core/providers/pagination_notifier.dart';
 import '../../../core/providers/session_keep_alive_ref.dart';
 import '../models/transaction_model.dart';
+import '../repositories/transaction_repository.dart';
 import 'transaction_repository_provider.dart';
 
 final transactionsPaginationProvider = AsyncNotifierProvider.autoDispose<
@@ -14,7 +15,7 @@ class TransactionsPaginationNotifier
     extends PaginationNotifier<TransactionModel, TransactionModel> {
   
   final int _limit = 50;
-  late final dynamic _repository; // Typed as TransactionRepository
+  late final TransactionRepository _repository;
 
   @override
   Future<List<TransactionModel>> build() {
@@ -26,18 +27,10 @@ class TransactionsPaginationNotifier
   @override
   Future<PaginatedResponse<TransactionModel>> fetchPage(int page) async {
     final offset = (page - 1) * _limit;
-    
-    final response = await _repository.dio.get(
-      '/transactions',
-      queryParameters: {'limit': _limit, 'offset': offset},
-    );
-
-    return PaginatedResponse.fromVeegil(
-      response.data,
-      TransactionModel.fromJson,
-    );
+    return _repository.fetchTransactions(limit: _limit, offset: offset);
   }
 
   @override
   TransactionModel mapItem(TransactionModel item) => item;
 }
+

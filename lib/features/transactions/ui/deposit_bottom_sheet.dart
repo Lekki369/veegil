@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../providers/transaction_action_provider.dart';
 import '../providers/transactions_pagination_provider.dart';
+import '../../auth/providers/auth_providers.dart';
 import '../../../core/utils/ui_feedback.dart';
 
 class DepositBottomSheet extends HookConsumerWidget {
@@ -20,7 +21,7 @@ class DepositBottomSheet extends HookConsumerWidget {
     useEffect(() {
       void validateForm() {
         final amount = double.tryParse(amountController.text) ?? 0;
-        final isValid = amount > 0;
+        final isValid = amount > 0 && amount <= 10000000;
         if (isFormValid.value != isValid) {
           isFormValid.value = isValid;
         }
@@ -38,6 +39,7 @@ class DepositBottomSheet extends HookConsumerWidget {
         UIFeedback.showSuccess(context, 'Deposit completed successfully.');
         // Trigger a refresh of the transaction list and balance
         ref.invalidate(transactionsPaginationProvider);
+        ref.invalidate(authNotifierProvider);
         Navigator.of(context).pop();
       }
     });

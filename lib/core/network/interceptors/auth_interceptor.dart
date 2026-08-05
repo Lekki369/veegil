@@ -7,8 +7,8 @@ class AuthInterceptor extends QueuedInterceptor {
 
   AuthInterceptor({
     required this._tokenStorage,
-    required void Function() onSessionExpired,
-  })  : _onSessionExpired = onSessionExpired;
+    required this._onSessionExpired,
+  });
 
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {

@@ -5,6 +5,7 @@ import '../providers/transaction_action_provider.dart';
 import '../providers/transactions_pagination_provider.dart';
 import '../../accounts/providers/directory_search_provider.dart';
 import '../../accounts/ui/directory_skeleton_loader.dart';
+import '../../auth/providers/auth_providers.dart';
 import '../../../core/utils/ui_feedback.dart';
 
 class TransferBottomSheet extends HookConsumerWidget {
@@ -21,7 +22,8 @@ class TransferBottomSheet extends HookConsumerWidget {
       void validateForm() {
         final amount = double.tryParse(amountController.text) ?? 0;
         final phone = phoneController.text.trim();
-        final isValid = amount > 0 && phone.length >= 10;
+        final phoneRegex = RegExp(r'^\d{10,15}$');
+        final isValid = amount > 0 && amount <= 10000000 && phoneRegex.hasMatch(phone);
         
         if (isFormValid.value != isValid) {
           isFormValid.value = isValid;
@@ -43,6 +45,7 @@ class TransferBottomSheet extends HookConsumerWidget {
       } else if (next.hasValue && previous?.isLoading == true) {
         UIFeedback.showSuccess(context, 'Transfer completed successfully.');
         ref.invalidate(transactionsPaginationProvider);
+        ref.invalidate(authNotifierProvider);
         Navigator.of(context).pop();
       }
     });
@@ -66,7 +69,7 @@ class TransferBottomSheet extends HookConsumerWidget {
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(labelText: 'Recipient Phone Number'),
             onChanged: (value) {
-              ref.read(directorySearchQueryProvider.notifier).state = value;
+              ref.read(directorySearchQueryProvider.notifier).updateQuery(value);
             },
           ),
           
@@ -89,7 +92,7 @@ class TransferBottomSheet extends HookConsumerWidget {
                         title: Text(users[index].phoneNumber),
                         onTap: () {
                           phoneController.text = users[index].phoneNumber;
-                          ref.read(directorySearchQueryProvider.notifier).state = '';
+                          ref.read(directorySearchQueryProvider.notifier).updateQuery('');
                         },
                       );
                     },

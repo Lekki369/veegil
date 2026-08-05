@@ -21,10 +21,15 @@ class PendingTransaction {
 
 class LocalTransactionCache {
   static const String _boxName = 'pending_transactions';
+  late final Box<Map<dynamic, dynamic>> _box;
+
+  /// Must be called once before using any other method.
+  Future<void> init() async {
+    _box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
+  }
 
   Future<void> saveIntent(PendingTransaction intent) async {
-    final box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
-    await box.put(intent.idempotencyKey, {
+    await _box.put(intent.idempotencyKey, {
       'action': intent.action.name,
       'amount': intent.amount,
       'recipientPhone': intent.recipientPhone,
@@ -33,9 +38,8 @@ class LocalTransactionCache {
     });
   }
 
-  Future<PendingTransaction?> getIntent(String idempotencyKey) async {
-    final box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
-    final record = box.get(idempotencyKey);
+  PendingTransaction? getIntent(String idempotencyKey) {
+    final record = _box.get(idempotencyKey);
     
     if (record == null) return null;
 
@@ -50,16 +54,15 @@ class LocalTransactionCache {
   }
 
   Future<void> updateIntentStatus(String idempotencyKey, TransactionSyncStatus status) async {
-    final box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
-    final record = box.get(idempotencyKey);
+    final record = _box.get(idempotencyKey);
     if (record != null) {
       record['status'] = status.name;
-      await box.put(idempotencyKey, record);
+      await _box.put(idempotencyKey, record);
     }
   }
 
   Future<void> clearAll() async {
-    final box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
-    await box.clear();
+    await _box.clear();
   }
 }
+

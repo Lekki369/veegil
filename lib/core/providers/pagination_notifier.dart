@@ -5,7 +5,7 @@ import '../models/pagination/paginated_response.dart';
 ///
 /// [T] is the domain model type exposed to the UI.
 /// [R] is the raw record type returned by the API (often the same as [T]).
-abstract class PaginationNotifier<T, R> extends AutoDisposeAsyncNotifier<List<T>> {
+abstract class PaginationNotifier<T, R> extends AsyncNotifier<List<T>> {
   int _currentPage = 1;
   bool _hasMore = true;
   bool _isFetchingMore = false;
@@ -35,7 +35,7 @@ abstract class PaginationNotifier<T, R> extends AutoDisposeAsyncNotifier<List<T>
       final page = await fetchPage(_currentPage);
       _hasMore = page.hasNextPage;
 
-      final currentItems = state.valueOrNull ?? [];
+      final currentItems = state.value ?? [];
       final newItems = page.records.map(mapItem).toList();
       state = AsyncData([...currentItems, ...newItems]);
     } catch (e, st) {

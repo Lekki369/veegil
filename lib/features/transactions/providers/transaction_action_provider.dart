@@ -6,7 +6,7 @@ final transactionActionProvider =
   TransactionActionNotifier.new,
 );
 
-class TransactionActionNotifier extends AutoDisposeAsyncNotifier<void> {
+class TransactionActionNotifier extends AsyncNotifier<void> {
   @override
   Future<void> build() async {
     // No-op — the notifier is idle until an action is triggered.
@@ -16,9 +16,7 @@ class TransactionActionNotifier extends AutoDisposeAsyncNotifier<void> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final repository = ref.read(transactionRepositoryProvider);
-      // The Veegil API uses the same transfer endpoint structure.
-      // Deposit goes to /accounts/deposit.
-      await repository.transfer(phoneNumber: '', amount: amount);
+      await repository.deposit(amount: amount);
     });
   }
 
@@ -33,3 +31,4 @@ class TransactionActionNotifier extends AutoDisposeAsyncNotifier<void> {
     });
   }
 }
+

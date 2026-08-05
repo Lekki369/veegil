@@ -8,7 +8,10 @@ import 'interceptors/idempotency_interceptor.dart';
 
 class ApiClient {
   late final Dio dio;
-  static const String _pinnedHash = 'YOUR_SHA256_FINGERPRINT_HERE'; 
+  // TODO(SECURITY): Replace with the actual SHA-256 fingerprint of the server's leaf certificate.
+  // Run: openssl s_client -connect bankapi.veegil.com:443 | openssl x509 -noout -fingerprint -sha256
+  // Without the real hash, cert pinning is NON-FUNCTIONAL and all TLS connections will be rejected.
+  static const String _pinnedHash = 'YOUR_SHA256_FINGERPRINT_HERE';
 
   ApiClient({
     required SecureTokenStorage tokenStorage,

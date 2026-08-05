@@ -7,8 +7,7 @@ class AuthRepository {
   final Dio _dio;
   final SecureTokenStorage _tokenStorage;
 
-  AuthRepository({required this._dio, required SecureTokenStorage tokenStorage})
-      : _tokenStorage = tokenStorage;
+  AuthRepository({required this._dio, required this._tokenStorage});
 
   Future<UserModel> authenticate(String path, String phone, String password) async {
     try {
