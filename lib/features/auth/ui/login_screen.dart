@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import '../providers/auth_providers.dart';
+import '../../../core/utils/ui_feedback.dart';
+
+class LoginScreen extends HookConsumerWidget {
+  const LoginScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phoneController = useTextEditingController();
+    final passwordController = useTextEditingController();
+    final isSignUp = useState(false);
+
+    final authState = ref.watch(authNotifierProvider);
+
+    ref.listen(authNotifierProvider, (previous, next) {
+      if (next.hasError) {
+        UIFeedback.showError(context, next.error.toString());
+      }
+    });
+
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Center(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 40),
+                  Text(
+                    isSignUp.value ? 'Create Account' : 'Welcome Back',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    isSignUp.value
+                        ? 'Sign up to get started'
+                        : 'Log in to your Veegil account',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 40),
+                  TextField(
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone Number',
+                      prefixIcon: Icon(Icons.phone),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: Icon(Icons.lock),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: authState.isLoading
+                          ? null
+                          : () {
+                              final phone = phoneController.text.trim();
+                              final password = passwordController.text;
+                              if (phone.isEmpty || password.isEmpty) {
+                                UIFeedback.showError(context, 'Please fill in all fields.');
+                                return;
+                              }
+                              if (isSignUp.value) {
+                                ref.read(authNotifierProvider.notifier).signup(phone, password);
+                              } else {
+                                ref.read(authNotifierProvider.notifier).login(phone, password);
+                              }
+                            },
+                      child: authState.isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(isSignUp.value ? 'Sign Up' : 'Log In'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: () => isSignUp.value = !isSignUp.value,
+                    child: Text(
+                      isSignUp.value
+                          ? 'Already have an account? Log In'
+                          : "Don't have an account? Sign Up",
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

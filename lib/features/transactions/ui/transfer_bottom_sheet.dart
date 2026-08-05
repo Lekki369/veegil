@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import '../providers/transaction_action_provider.dart';
+import '../providers/transactions_pagination_provider.dart';
+import '../../accounts/providers/directory_search_provider.dart';
+import '../../accounts/ui/directory_skeleton_loader.dart';
+import '../../../core/utils/ui_feedback.dart';
+
+class TransferBottomSheet extends HookConsumerWidget {
+  const TransferBottomSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phoneController = useTextEditingController();
+    final amountController = useTextEditingController();
+    
+    final isFormValid = useState(false);
+
+    useEffect(() {
+      void validateForm() {
+        final amount = double.tryParse(amountController.text) ?? 0;
+        final phone = phoneController.text.trim();
+        final isValid = amount > 0 && phone.length >= 10;
+        
+        if (isFormValid.value != isValid) {
+          isFormValid.value = isValid;
+        }
+      }
+
+      phoneController.addListener(validateForm);
+      amountController.addListener(validateForm);
+      
+      return () {
+        phoneController.removeListener(validateForm);
+        amountController.removeListener(validateForm);
+      };
+    }, [phoneController, amountController]);
+
+    ref.listen(transactionActionProvider, (previous, next) {
+      if (next.hasError) {
+        UIFeedback.showError(context, next.error.toString());
+      } else if (next.hasValue && previous?.isLoading == true) {
+        UIFeedback.showSuccess(context, 'Transfer completed successfully.');
+        ref.invalidate(transactionsPaginationProvider);
+        Navigator.of(context).pop();
+      }
+    });
+
+    final searchResults = ref.watch(directorySearchProvider);
+    final actionState = ref.watch(transactionActionProvider);
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+        left: 20, right: 20, top: 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Transfer Funds', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 20),
+          
+          TextField(
+            controller: phoneController,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Recipient Phone Number'),
+            onChanged: (value) {
+              ref.read(directorySearchQueryProvider.notifier).state = value;
+            },
+          ),
+          
+          if (phoneController.text.isNotEmpty)
+            SizedBox(
+              height: 120,
+              child: searchResults.when(
+                data: (users) {
+                  if (users.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: Text('No matching contacts found.', style: TextStyle(color: Colors.grey)),
+                    );
+                  }
+                  return ListView.builder(
+                    itemCount: users.length,
+                    itemBuilder: (context, index) {
+                      return ListTile(
+                        leading: const CircleAvatar(child: Icon(Icons.person, size: 16)),
+                        title: Text(users[index].phoneNumber),
+                        onTap: () {
+                          phoneController.text = users[index].phoneNumber;
+                          ref.read(directorySearchQueryProvider.notifier).state = '';
+                        },
+                      );
+                    },
+                  );
+                },
+                loading: () => const DirectorySkeletonLoader(),
+                error: (e, _) => Text('Error loading contacts', style: TextStyle(color: Colors.red.shade800)),
+              ),
+            ),
+            
+          const SizedBox(height: 20),
+          
+          TextField(
+            controller: amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Amount',
+              prefixText: '₦ ',
+            ),
+          ),
+          
+          const SizedBox(height: 30),
+          
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: (!isFormValid.value || actionState.isLoading)
+                  ? null
+                  : () {
+                      final amount = double.parse(amountController.text);
+                      ref.read(transactionActionProvider.notifier).executeTransfer(
+                        phoneNumber: phoneController.text.trim(),
+                        amount: amount,
+                      );
+                    },
+              child: actionState.isLoading
+                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Send Money'),
+            ),
+          ),
+          const SizedBox(height: 30),
+        ],
+      ),
+    );
+  }
+}
