@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/secure_token_storage.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/session_keep_alive_ref.dart';
+import '../../../core/models/money.dart';
 import '../repositories/auth_repository.dart';
 import '../models/user_model.dart';
 
@@ -57,6 +58,18 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     await _repository.logout();
     state = const AsyncData(null);
     await _releaseSessionPins();
+  }
+
+  void updateBalanceLocally(double amountDelta) {
+    if (state.value != null) {
+      final currentUser = state.value!;
+      final newBalance = currentUser.balance.asDouble + amountDelta;
+      state = AsyncData(
+        currentUser.copyWith(
+          balance: Money.fromDouble(newBalance),
+        ),
+      );
+    }
   }
 
   Future<void> handleSessionExpired() async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../providers/transaction_action_provider.dart';
@@ -122,6 +123,7 @@ class TransferBottomSheet extends HookConsumerWidget {
               onPressed: (!isFormValid.value || actionState.isLoading)
                   ? null
                   : () {
+                      HapticFeedback.lightImpact();
                       final amount = double.parse(amountController.text);
                       ref.read(transactionActionProvider.notifier).executeTransfer(
                         phoneNumber: phoneController.text.trim(),

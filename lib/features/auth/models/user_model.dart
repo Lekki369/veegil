@@ -12,6 +12,18 @@ class UserModel extends Equatable {
     required this.created,
   });
 
+  UserModel copyWith({
+    String? phoneNumber,
+    Money? balance,
+    DateTime? created,
+  }) {
+    return UserModel(
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      balance: balance ?? this.balance,
+      created: created ?? this.created,
+    );
+  }
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
       phoneNumber: json['phoneNumber'] as String,

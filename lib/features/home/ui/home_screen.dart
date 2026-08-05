@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../transactions/ui/deposit_bottom_sheet.dart';
 import '../../transactions/ui/transfer_bottom_sheet.dart';
+import '../providers/balance_obfuscation_provider.dart';
 import 'dashboard_chart_card.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -11,6 +13,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authNotifierProvider);
+    final isObfuscated = ref.watch(balanceObfuscationProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -38,18 +41,37 @@ class HomeScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Balance',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Balance',
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  isObfuscated ? Icons.visibility_off : Icons.visibility,
+                                  size: 20,
                                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  ref.read(balanceObfuscationProvider.notifier).toggle();
+                                },
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            user.balance.formatted(),
-                            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            child: Text(
+                              isObfuscated ? '****' : user.balance.formatted(),
+                              key: ValueKey<bool>(isObfuscated),
+                              style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
                           ),
                         ],
                       ),
@@ -70,6 +92,7 @@ class HomeScreen extends ConsumerWidget {
                   Expanded(
                     child: FilledButton.icon(
                       onPressed: () {
+                        HapticFeedback.lightImpact();
                         showModalBottomSheet(
                           context: context,
                           isScrollControlled: true,
@@ -84,6 +107,7 @@ class HomeScreen extends ConsumerWidget {
                   Expanded(
                     child: FilledButton.icon(
                       onPressed: () {
+                        HapticFeedback.lightImpact();
                         showModalBottomSheet(
                           context: context,
                           isScrollControlled: true,

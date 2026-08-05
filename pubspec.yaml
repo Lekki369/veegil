@@ -48,6 +48,8 @@ dependencies:
   intl: ^0.20.3
   material_charts: ^0.0.39
   shimmer: ^3.0.0
+  secure_application: ^4.1.0
+  shared_preferences: ^2.5.5
 
 dev_dependencies:
   flutter_test:
