@@ -26,8 +26,45 @@ class LocalTransactionCache {
 
     if (record == null) return null;
 
+    return _decode(idempotencyKey, record);
+  }
+
+  PendingTransaction? findReplayableIntent({
+    required TransactionAction action,
+    required int amount,
+    String? recipientPhone,
+  }) {
+    for (final key in _box.keys) {
+      final record = _box.get(key);
+      if (record == null) continue;
+
+      final intent = _decode(key as String, record);
+      if (intent.status != TransactionSyncStatus.pending) continue;
+      if (intent.action != action) continue;
+      if (intent.amount != amount) continue;
+      if (intent.recipientPhone != recipientPhone) continue;
+
+      return intent;
+    }
+    return null;
+  }
+
+  List<PendingTransaction> pendingIntents() {
+    final result = <PendingTransaction>[];
+    for (final key in _box.keys) {
+      final record = _box.get(key);
+      if (record == null) continue;
+
+      final intent = _decode(key as String, record);
+      if (intent.status == TransactionSyncStatus.pending) result.add(intent);
+    }
+    result.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return result;
+  }
+
+  PendingTransaction _decode(String key, Map<dynamic, dynamic> record) {
     return PendingTransaction(
-      idempotencyKey: idempotencyKey,
+      idempotencyKey: key,
       action: TransactionAction.fromString(record['action'] as String),
       amount: record['amount'] as int,
       recipientPhone: record['recipientPhone'] as String?,

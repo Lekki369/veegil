@@ -33,60 +33,85 @@ class TransactionRepository {
     }
   }
 
-  Future<void> deposit({required double amount}) async {
-    final idempotencyKey = _uuid.v4();
-
-    await _cache.saveIntent(
-      PendingTransaction(
-        idempotencyKey: idempotencyKey,
-        action: TransactionAction.deposit,
-        amount: (amount * 100).round(),
-        status: TransactionSyncStatus.pending,
-        timestamp: DateTime.now(),
-      ),
+  Future<void> deposit({required double amount}) {
+    return _moveMoney(
+      path: '/accounts/deposit',
+      action: TransactionAction.deposit,
+      amount: amount,
+      body: {'amount': amount},
     );
-
-    try {
-      await _dio.post(
-        '/accounts/deposit',
-        data: {'amount': amount},
-        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
-      );
-
-      await _cache.updateIntentStatus(idempotencyKey, TransactionSyncStatus.confirmed);
-    } on DioException catch (e) {
-      if (e.type != DioExceptionType.connectionTimeout && e.type != DioExceptionType.receiveTimeout) {
-        await _cache.updateIntentStatus(idempotencyKey, TransactionSyncStatus.failed);
-      }
-      throw DioExceptionManager.getErrorMessage(e);
-    }
   }
 
-  Future<void> transfer({required String phoneNumber, required double amount}) async {
-    final idempotencyKey = _uuid.v4();
-
-    await _cache.saveIntent(
-      PendingTransaction(
-        idempotencyKey: idempotencyKey,
-        action: TransactionAction.transfer,
-        amount: (amount * 100).round(),
-        recipientPhone: phoneNumber,
-        status: TransactionSyncStatus.pending,
-        timestamp: DateTime.now(),
-      ),
+  Future<void> withdraw({required double amount}) {
+    return _moveMoney(
+      path: '/accounts/withdraw',
+      action: TransactionAction.withdraw,
+      amount: amount,
+      body: {'amount': amount},
     );
+  }
+
+  Future<void> transfer({
+    required String phoneNumber,
+    required double amount,
+  }) {
+    return _moveMoney(
+      path: '/accounts/transfer',
+      action: TransactionAction.transfer,
+      amount: amount,
+      recipientPhone: phoneNumber,
+      body: {'phoneNumber': phoneNumber, 'amount': amount},
+    );
+  }
+
+  Future<void> _moveMoney({
+    required String path,
+    required TransactionAction action,
+    required double amount,
+    required Map<String, dynamic> body,
+    String? recipientPhone,
+  }) async {
+    final minorUnits = (amount * 100).round();
+
+    final replayable = _cache.findReplayableIntent(
+      action: action,
+      amount: minorUnits,
+      recipientPhone: recipientPhone,
+    );
+
+    final idempotencyKey = replayable?.idempotencyKey ?? _uuid.v4();
+
+    if (replayable == null) {
+      await _cache.saveIntent(
+        PendingTransaction(
+          idempotencyKey: idempotencyKey,
+          action: action,
+          amount: minorUnits,
+          recipientPhone: recipientPhone,
+          status: TransactionSyncStatus.pending,
+          timestamp: DateTime.now(),
+        ),
+      );
+    }
 
     try {
       await _dio.post(
-        '/accounts/transfer',
-        data: {'phoneNumber': phoneNumber, 'amount': amount},
+        path,
+        data: body,
         options: Options(headers: {'Idempotency-Key': idempotencyKey}),
       );
 
-      await _cache.updateIntentStatus(idempotencyKey, TransactionSyncStatus.confirmed);
+      await _cache.updateIntentStatus(
+        idempotencyKey,
+        TransactionSyncStatus.confirmed,
+      );
     } on DioException catch (e) {
-      if (e.type != DioExceptionType.connectionTimeout && e.type != DioExceptionType.receiveTimeout) {
-        await _cache.updateIntentStatus(idempotencyKey, TransactionSyncStatus.failed);
+      if (e.type != DioExceptionType.connectionTimeout &&
+          e.type != DioExceptionType.receiveTimeout) {
+        await _cache.updateIntentStatus(
+          idempotencyKey,
+          TransactionSyncStatus.failed,
+        );
       }
       throw DioExceptionManager.getErrorMessage(e);
     }
