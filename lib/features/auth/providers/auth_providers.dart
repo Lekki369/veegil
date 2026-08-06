@@ -26,13 +26,13 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 final authNotifierProvider = AsyncNotifierProvider.autoDispose<AuthNotifier, UserModel?>(AuthNotifier.new);
 
 class AuthNotifier extends AsyncNotifier<UserModel?> {
-  late final AuthRepository _repository;
+  late AuthRepository _repository;
 
   @override
   Future<UserModel?> build() async {
     _repository = ref.watch(authRepositoryProvider);
     ref.keepAliveForSession();
-    
+
     final token = await ref.read(secureTokenStorageProvider).getToken();
     if (token == null || token.isEmpty) return null;
 

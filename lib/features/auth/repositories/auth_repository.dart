@@ -13,7 +13,8 @@ class AuthRepository {
     try {
       final response = await _dio.post(path, data: {'phoneNumber': phone, 'password': password});
       final data = response.data['data'];
-      await _tokenStorage.saveToken(data['token'] as String);
+      final expiresIn = data['expiresIn'] as int?;
+      await _tokenStorage.saveToken(data['token'] as String, expiresIn: expiresIn);
       return UserModel.fromJson(data['user'] as Map<String, dynamic>);
     } on DioException catch (e) {
       throw DioExceptionManager.getErrorMessage(e);

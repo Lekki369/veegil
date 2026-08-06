@@ -1,23 +1,29 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-
 class SecureTokenStorage {
-  static const String _tokenKey = 'veegil_jwt_bearer_token';
+  static final SecureTokenStorage _instance = SecureTokenStorage._();
+  factory SecureTokenStorage() => _instance;
+  SecureTokenStorage._();
 
-  final FlutterSecureStorage _storage = const FlutterSecureStorage(
-    iOptions: IOSOptions(
-      accessibility: KeychainAccessibility.first_unlock,
-    ),
-  );
+  String? _token;
+  DateTime? _expiresAt;
 
-  Future<void> saveToken(String token) async {
-    await _storage.write(key: _tokenKey, value: token);
+  Future<void> saveToken(String token, {int? expiresIn}) async {
+    _token = token;
+    _expiresAt = expiresIn != null
+        ? DateTime.now().add(Duration(seconds: expiresIn))
+        : null;
   }
 
   Future<String?> getToken() async {
-    return await _storage.read(key: _tokenKey);
+    if (_token == null) return null;
+    if (_expiresAt != null && DateTime.now().isAfter(_expiresAt!)) {
+      await clearToken();
+      return null;
+    }
+    return _token;
   }
 
   Future<void> clearToken() async {
-    await _storage.delete(key: _tokenKey);
+    _token = null;
+    _expiresAt = null;
   }
 }
