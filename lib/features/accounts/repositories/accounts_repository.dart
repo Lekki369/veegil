@@ -13,7 +13,7 @@ class AccountsRepository {
         '/accounts/list',
         queryParameters: {'limit': limit, 'offset': offset},
       );
-      
+
       final data = response.data['data'] as List;
       return data.map((e) => DirectoryUser.fromJson(e as Map<String, dynamic>)).toList();
     } on DioException catch (e) {

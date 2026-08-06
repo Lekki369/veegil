@@ -2,11 +2,10 @@ import 'package:equatable/equatable.dart';
 import 'package:intl/intl.dart';
 
 class Money extends Equatable {
-  final int minorUnits; // Stored in kobo/cents
+  final int minorUnits;
 
   const Money(this.minorUnits);
 
-  /// Cached NumberFormat instances keyed by currency code.
   static final Map<String, NumberFormat> _formatCache = {};
 
   factory Money.fromDouble(double amount) {

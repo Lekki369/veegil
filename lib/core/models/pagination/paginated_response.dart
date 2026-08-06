@@ -1,5 +1,3 @@
-/// A generic paginated response that wraps a page of records
-/// with metadata about the total result set.
 class PaginatedResponse<T> {
   final List<T> records;
   final int total;
@@ -17,7 +15,6 @@ class PaginatedResponse<T> {
     required this.hasNextPage,
   });
 
-  /// Creates an empty response with no records.
   factory PaginatedResponse.empty() {
     return PaginatedResponse<T>(
       records: const [],
@@ -29,7 +26,6 @@ class PaginatedResponse<T> {
     );
   }
 
-  /// Parses the Veegil API paginated response format.
   factory PaginatedResponse.fromVeegil(
     Map<String, dynamic>? json,
     T Function(Map<String, dynamic>) fromJsonT,
