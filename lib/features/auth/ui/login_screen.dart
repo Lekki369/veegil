@@ -86,8 +86,8 @@ class LoginScreen extends HookConsumerWidget {
                                 UIFeedback.showError(context, 'Please enter a valid phone number (10-15 digits).');
                                 return;
                               }
-                              if (password.length < 6) {
-                                UIFeedback.showError(context, 'Password must be at least 6 characters.');
+                              if (password.length < 8 || password.length > 128) {
+                                UIFeedback.showError(context, 'Password must be 8-128 characters.');
                                 return;
                               }
                               if (isSignUp.value) {
