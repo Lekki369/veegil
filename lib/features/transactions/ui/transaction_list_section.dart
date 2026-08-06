@@ -70,7 +70,7 @@ class TransactionListSection extends ConsumerWidget {
                 children: [
                   Text(
                     'Failed to load transactions',
-                    style: TextStyle(color: Colors.red.shade700),
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                   const SizedBox(height: 8),
                   TextButton(

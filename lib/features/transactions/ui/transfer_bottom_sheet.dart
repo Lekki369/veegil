@@ -90,9 +90,14 @@ class TransferBottomSheet extends HookConsumerWidget {
               child: searchResults.when(
                 data: (users) {
                   if (users.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.all(8.0),
-                      child: Text('No matching contacts found.', style: TextStyle(color: Colors.grey)),
+                    return Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Text(
+                        'No matching contacts found.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     );
                   }
                   return ListView.builder(
@@ -111,7 +116,10 @@ class TransferBottomSheet extends HookConsumerWidget {
                   );
                 },
                 loading: () => const DirectorySkeletonLoader(),
-                error: (e, _) => Text('Error loading contacts', style: TextStyle(color: Colors.red.shade800)),
+                error: (e, _) => Text(
+                  'Error loading contacts',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ),
 

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:secure_application/secure_application.dart';
 import 'core/config/security_config.dart';
 import 'core/routing/app_router.dart';
+import 'core/theme/app_theme.dart';
 import 'core/storage/local_transaction_cache.dart';
 import 'core/security/device_integrity_service.dart';
 import 'core/security/secure_initializer.dart';
@@ -62,10 +63,8 @@ class VeegilApp extends ConsumerWidget {
       child: MaterialApp.router(
         title: 'Veegil',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
         routerConfig: router,
 
         builder: (context, child) {

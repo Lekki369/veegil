@@ -6,20 +6,24 @@ class DirectorySkeletonLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Shimmer.fromColors(
-      baseColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-      highlightColor: Theme.of(context).colorScheme.surface,
+      baseColor: colorScheme.surfaceContainerHighest,
+      highlightColor: colorScheme.surface,
       child: ListView.builder(
         itemCount: 3,
         shrinkWrap: true,
         itemBuilder: (context, index) {
           return ListTile(
-            leading: const CircleAvatar(backgroundColor: Colors.white),
+            leading: CircleAvatar(
+              backgroundColor: colorScheme.surfaceContainerHighest,
+            ),
             title: Container(
               height: 14,
               width: 120,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
