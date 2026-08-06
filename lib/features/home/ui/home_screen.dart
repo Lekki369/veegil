@@ -23,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
+            tooltip: 'Log out',
             onPressed: () => ref.read(authNotifierProvider.notifier).logout(),
           ),
         ],
@@ -68,6 +69,9 @@ class HomeScreen extends ConsumerWidget {
                                       context,
                                     ).colorScheme.onSurfaceVariant,
                                   ),
+                                  tooltip: isObfuscated
+                                      ? 'Show balance'
+                                      : 'Hide balance',
                                   onPressed: () {
                                     HapticFeedback.lightImpact();
                                     ref
@@ -81,13 +85,21 @@ class HomeScreen extends ConsumerWidget {
                             ),
                             AnimatedSwitcher(
                               duration: const Duration(milliseconds: 300),
-                              child: Text(
-                                isObfuscated
-                                    ? '****'
-                                    : user.balance.formatted(),
-                                key: ValueKey<bool>(isObfuscated),
-                                style: Theme.of(context).textTheme.headlineLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              child: Semantics(
+                                label: isObfuscated
+                                    ? 'Balance hidden'
+                                    : 'Balance ${user.balance.formatted()}',
+                                excludeSemantics: true,
+                                child: Text(
+                                  isObfuscated
+                                      ? '****'
+                                      : user.balance.formatted(),
+                                  key: ValueKey<bool>(isObfuscated),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineLarge
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
                               ),
                             ),
                           ],
