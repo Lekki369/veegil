@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
-import '../models/transaction_enums.dart';
+import '../models/transaction_action.dart';
+import '../models/transaction_sync_status.dart';
 import '../../../core/storage/local_transaction_cache.dart';
+import '../../../core/storage/pending_transaction.dart';
 import '../../../core/network/exceptions/dio_exception_manager.dart';
 import '../../../core/models/pagination/paginated_response.dart';
 import '../models/transaction_model.dart';
@@ -13,7 +15,6 @@ class TransactionRepository {
 
   TransactionRepository(this._dio, this._cache);
 
-  /// Fetches a paginated list of transactions.
   Future<PaginatedResponse<TransactionModel>> fetchTransactions({
     required int limit,
     required int offset,
@@ -32,7 +33,6 @@ class TransactionRepository {
     }
   }
 
-  /// Deposits funds into the authenticated user's account.
   Future<void> deposit({required double amount}) async {
     final idempotencyKey = _uuid.v4();
 
@@ -62,10 +62,9 @@ class TransactionRepository {
     }
   }
 
-  /// Transfers funds to another user by phone number.
   Future<void> transfer({required String phoneNumber, required double amount}) async {
     final idempotencyKey = _uuid.v4();
-    
+
     await _cache.saveIntent(
       PendingTransaction(
         idempotencyKey: idempotencyKey,
@@ -92,7 +91,4 @@ class TransactionRepository {
       throw DioExceptionManager.getErrorMessage(e);
     }
   }
-  
-  // Withdraw function would similarly map to TransactionAction.withdraw
 }
-

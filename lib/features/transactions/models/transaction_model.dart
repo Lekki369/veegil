@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 import '../../../core/models/money.dart';
-import 'transaction_enums.dart';
+import 'transaction_type.dart';
 
 class TransactionModel extends Equatable {
   final String id;

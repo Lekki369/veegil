@@ -1,29 +1,12 @@
 import 'package:hive/hive.dart';
-import '../../features/transactions/models/transaction_enums.dart';
-
-class PendingTransaction {
-  final String idempotencyKey;
-  final TransactionAction action; 
-  final int amount; // stored in minor units
-  final String? recipientPhone;
-  final TransactionSyncStatus status;
-  final DateTime timestamp;
-
-  PendingTransaction({
-    required this.idempotencyKey,
-    required this.action,
-    required this.amount,
-    this.recipientPhone,
-    required this.status,
-    required this.timestamp,
-  });
-}
+import '../../features/transactions/models/transaction_action.dart';
+import '../../features/transactions/models/transaction_sync_status.dart';
+import 'pending_transaction.dart';
 
 class LocalTransactionCache {
   static const String _boxName = 'pending_transactions';
   late final Box<Map<dynamic, dynamic>> _box;
 
-  /// Must be called once before using any other method.
   Future<void> init() async {
     _box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
   }
@@ -40,7 +23,7 @@ class LocalTransactionCache {
 
   PendingTransaction? getIntent(String idempotencyKey) {
     final record = _box.get(idempotencyKey);
-    
+
     if (record == null) return null;
 
     return PendingTransaction(
@@ -53,7 +36,10 @@ class LocalTransactionCache {
     );
   }
 
-  Future<void> updateIntentStatus(String idempotencyKey, TransactionSyncStatus status) async {
+  Future<void> updateIntentStatus(
+    String idempotencyKey,
+    TransactionSyncStatus status,
+  ) async {
     final record = _box.get(idempotencyKey);
     if (record != null) {
       record['status'] = status.name;
@@ -65,4 +51,3 @@ class LocalTransactionCache {
     await _box.clear();
   }
 }
-

@@ -1,51 +1,44 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/pagination/paginated_response.dart';
+import '../models/pagination/paginated_state.dart';
 
-/// Abstract base class for paginated list notifiers.
-///
-/// [T] is the domain model type exposed to the UI.
-/// [R] is the raw record type returned by the API (often the same as [T]).
-abstract class PaginationNotifier<T, R> extends AsyncNotifier<List<T>> {
+abstract class PaginationNotifier<T, R>
+    extends AsyncNotifier<PaginatedState<T>> {
   int _currentPage = 1;
-  bool _hasMore = true;
-  bool _isFetchingMore = false;
 
   @override
-  Future<List<T>> build() async {
+  Future<PaginatedState<T>> build() async {
     _currentPage = 1;
-    _hasMore = true;
     final page = await fetchPage(_currentPage);
-    _hasMore = page.hasNextPage;
-    return page.records.map(mapItem).toList();
+    return PaginatedState<T>(
+      items: page.records.map(mapItem).toList(),
+      hasMore: page.hasNextPage,
+    );
   }
 
-  /// Subclasses implement this to fetch a specific page from their API.
   Future<PaginatedResponse<R>> fetchPage(int page);
 
-  /// Maps a raw record [R] into the domain model [T].
   T mapItem(R item);
 
-  /// Call from the UI when the user scrolls to the bottom.
   Future<void> fetchNextPage() async {
-    if (!_hasMore || _isFetchingMore) return;
-    _isFetchingMore = true;
+    final current = state.value;
+    if (current == null || !current.hasMore || current.isFetchingMore) return;
+
+    state = AsyncData(current.copyWith(isFetchingMore: true));
 
     try {
       _currentPage++;
       final page = await fetchPage(_currentPage);
-      _hasMore = page.hasNextPage;
 
-      final currentItems = state.value ?? [];
-      final newItems = page.records.map(mapItem).toList();
-      state = AsyncData([...currentItems, ...newItems]);
+      state = AsyncData(
+        PaginatedState<T>(
+          items: [...current.items, ...page.records.map(mapItem)],
+          hasMore: page.hasNextPage,
+        ),
+      );
     } catch (e, st) {
-      _currentPage--; // rollback so the user can retry
-      state = AsyncError(e, st);
-    } finally {
-      _isFetchingMore = false;
+      _currentPage--;
+      state = AsyncError<PaginatedState<T>>(e, st);
     }
   }
-
-  bool get hasMore => _hasMore;
-  bool get isFetchingMore => _isFetchingMore;
 }

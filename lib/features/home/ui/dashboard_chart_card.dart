@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_charts/material_charts.dart';
-import '../../transactions/models/transaction_enums.dart';
+import '../../transactions/models/transaction_type.dart';
 import '../../transactions/providers/transactions_pagination_provider.dart';
 
 class DashboardChartCard extends ConsumerWidget {
@@ -12,7 +12,8 @@ class DashboardChartCard extends ConsumerWidget {
     final transactionsState = ref.watch(transactionsPaginationProvider);
 
     return transactionsState.maybeWhen(
-      data: (transactions) {
+      data: (paginatedState) {
+        final transactions = paginatedState.items;
         if (transactions.isEmpty) {
           return const Card(
             child: Padding(
@@ -22,7 +23,6 @@ class DashboardChartCard extends ConsumerWidget {
           );
         }
 
-        // Calculate totals using the Money value object
         double totalIncome = 0;
         double totalExpense = 0;
 
@@ -34,11 +34,11 @@ class DashboardChartCard extends ConsumerWidget {
           }
         }
 
-        final netAmount = totalIncome + totalExpense;
-        if (netAmount == 0) return const SizedBox.shrink();
+        final grossVolume = totalIncome + totalExpense;
+        if (grossVolume == 0) return const SizedBox.shrink();
 
-        final incomePercent = (totalIncome / netAmount) * 100;
-        final expensePercent = (totalExpense / netAmount) * 100;
+        final incomePercent = (totalIncome / grossVolume) * 100;
+        final expensePercent = (totalExpense / grossVolume) * 100;
 
         return Card(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -70,10 +70,10 @@ class DashboardChartCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('Income: ₦${totalIncome.toStringAsFixed(2)}', 
+                      Text('Income: ₦${totalIncome.toStringAsFixed(2)}',
                            style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      Text('Expense: ₦${totalExpense.toStringAsFixed(2)}', 
+                      Text('Expense: ₦${totalExpense.toStringAsFixed(2)}',
                            style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
                     ],
                   ),
