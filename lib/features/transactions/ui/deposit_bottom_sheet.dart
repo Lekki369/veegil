@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../providers/transaction_action_provider.dart';
 import '../providers/transactions_pagination_provider.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../../core/utils/currency_input_formatter.dart';
 import '../../../core/utils/ui_feedback.dart';
 
 class DepositBottomSheet extends HookConsumerWidget {
@@ -12,16 +13,14 @@ class DepositBottomSheet extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 1. Initialize the controller
     final amountController = useTextEditingController();
-    
-    // 2. Create a reactive state to track validation
+
     final isFormValid = useState(false);
 
-    // 3. Re-evaluate validation whenever the text changes
     useEffect(() {
       void validateForm() {
-        final amount = double.tryParse(amountController.text) ?? 0;
+        final rawAmount = amountController.text.replaceAll(',', '');
+        final amount = double.tryParse(rawAmount) ?? 0;
         final isValid = amount > 0 && amount <= 10000000;
         if (isFormValid.value != isValid) {
           isFormValid.value = isValid;
@@ -32,13 +31,17 @@ class DepositBottomSheet extends HookConsumerWidget {
       return () => amountController.removeListener(validateForm);
     }, [amountController]);
 
-    // 4. Listen for success/error to show toasts and pop the sheet
+    final actionTriggered = useState(false);
+
     ref.listen(transactionActionProvider, (previous, next) {
+      if (!actionTriggered.value) return;
       if (next.hasError) {
+        actionTriggered.value = false;
         UIFeedback.showError(context, next.error.toString());
       } else if (next.hasValue && previous?.isLoading == true) {
+        actionTriggered.value = false;
         UIFeedback.showSuccess(context, 'Deposit completed successfully.');
-        // Trigger a refresh of the transaction list and balance
+
         ref.invalidate(transactionsPaginationProvider);
         ref.invalidate(authNotifierProvider);
         Navigator.of(context).pop();
@@ -61,9 +64,10 @@ class DepositBottomSheet extends HookConsumerWidget {
           TextField(
             controller: amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [CurrencyInputFormatter()],
             decoration: const InputDecoration(
               labelText: 'Amount',
-              prefixText: '₦ ', 
+              prefixText: '₦ ',
             ),
           ),
 
@@ -72,12 +76,14 @@ class DepositBottomSheet extends HookConsumerWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              // 5. Button is disabled if form is invalid OR if it's currently loading
+
               onPressed: (!isFormValid.value || actionState.isLoading)
                   ? null
                   : () {
                       HapticFeedback.lightImpact();
-                      final amount = double.parse(amountController.text);
+                      actionTriggered.value = true;
+                      final rawAmount = amountController.text.replaceAll(',', '');
+                      final amount = double.parse(rawAmount);
                       ref.read(transactionActionProvider.notifier).executeDeposit(
                         amount: amount,
                       );
