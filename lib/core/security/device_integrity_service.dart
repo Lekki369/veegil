@@ -4,52 +4,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:freerasp/freerasp.dart';
 
-/// Service that handles device integrity checks using freeRASP.
-///
-/// Detects rooted/jailbroken devices, hooking frameworks (Frida/Xposed),
-/// emulators, app tampering, unofficial stores, and more.
-/// Shows a non-dismissible security dialog and force-closes the app
-/// when a threat is detected.
+import '../config/security_config.dart';
+
 class DeviceIntegrityService {
   DeviceIntegrityService._();
 
   static final DeviceIntegrityService instance = DeviceIntegrityService._();
 
-  /// The navigator key used to show dialogs from anywhere in the app.
   GlobalKey<NavigatorState>? _navigatorKey;
 
-  /// Whether a security dialog is currently being shown (prevents duplicates).
   bool _isDialogShowing = false;
 
-  /// Initialise freeRASP with the given navigator key.
-  ///
-  /// Call this in `main()` before `runApp()`.
   Future<void> initialise({
     required GlobalKey<NavigatorState> navigatorKey,
   }) async {
     _navigatorKey = navigatorKey;
 
-    // ── 1. Configure Talsec ──────────────────────────────────────────────
     final config = TalsecConfig(
       androidConfig: AndroidConfig(
         packageName: 'com.veegil.veegil',
-        // TODO: Replace with your actual Base64-encoded SHA-256 signing cert hash.
-        // Run: keytool -list -v -keystore your.keystore -alias alias | grep SHA-256
-        // Then Base64-encode the hex bytes.
-        signingCertHashes: ['AKoRuyLMM91E7lQ/RJ/Wl3DVhS3LhKRtesUyp78xLaY='],
+        signingCertHashes: [SecurityConfig.raspAndroidCertHash],
         supportedStores: ['com.android.vending'],
       ),
       iosConfig: IOSConfig(
         bundleIds: ['com.veegil.veegil'],
-        // TODO: Replace with your actual Apple Developer Team ID.
-        teamId: 'YOUR_TEAM_ID',
+        teamId: SecurityConfig.raspIosTeamId,
       ),
-      // TODO: Replace with your actual email for weekly security reports.
-      watcherMail: 'security@veegil.com',
+      watcherMail: SecurityConfig.raspWatcherMail,
       isProd: true,
     );
 
-    // ── 2. Define threat callbacks ───────────────────────────────────────
     final callback = ThreatCallback(
       onPrivilegedAccess: () => _handleThreat(
         title: 'Rooted / Jailbroken Device',
@@ -112,12 +96,9 @@ class DeviceIntegrityService {
       ),
     );
 
-    // ── 3. Start freeRASP ────────────────────────────────────────────────
     Talsec.instance.attachListener(callback);
     await Talsec.instance.start(config);
   }
-
-  // ── Private helpers ──────────────────────────────────────────────────────
 
   void _handleThreat({
     required String title,
@@ -131,12 +112,10 @@ class DeviceIntegrityService {
     required String title,
     required String message,
   }) {
-    // Prevent stacking multiple dialogs.
     if (_isDialogShowing) return;
 
     final context = _navigatorKey?.currentContext;
     if (context == null) {
-      // If no context yet (app hasn't fully mounted), force-exit immediately.
       _forceCloseApp();
       return;
     }
@@ -190,7 +169,6 @@ class DeviceIntegrityService {
     if (Platform.isAndroid) {
       SystemNavigator.pop();
     } else {
-      // iOS doesn't officially allow programmatic exit, but exit(0) works.
       exit(0);
     }
   }
