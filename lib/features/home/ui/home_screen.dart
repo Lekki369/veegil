@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../transactions/ui/deposit_bottom_sheet.dart';
+import '../../transactions/ui/withdraw_bottom_sheet.dart';
 import '../../transactions/ui/transfer_bottom_sheet.dart';
 import '../../transactions/ui/transaction_list_section.dart';
 import '../providers/balance_obfuscation_provider.dart';
@@ -128,9 +129,24 @@ class HomeScreen extends ConsumerWidget {
                         label: const Text('Deposit'),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton.icon(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) => const WithdrawBottomSheet(),
+                          );
+                        },
+                        icon: const Icon(Icons.arrow_downward),
+                        label: const Text('Withdraw'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
                         onPressed: () {
                           HapticFeedback.lightImpact();
                           showModalBottomSheet(

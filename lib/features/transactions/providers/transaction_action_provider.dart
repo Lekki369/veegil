@@ -31,4 +31,13 @@ class TransactionActionNotifier extends AsyncNotifier<void> {
       await repository.transfer(phoneNumber: phoneNumber, amount: amount);
     });
   }
+
+  Future<void> executeWithdraw({required double amount}) async {
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(() async {
+      final repository = ref.read(transactionRepositoryProvider);
+      await repository.withdraw(amount: amount);
+    });
+  }
 }
