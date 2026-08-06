@@ -1,65 +1,88 @@
 # Veegil Banking Client
 
-**Developer:** Awomewe Olamilekan Oluwatobiloba
+**Awomewe Olamilekan Oluwatobiloba**
 
 ## Description
 
-A secure mobile banking client built with Flutter, using a feature-first MVVM
-architecture, Riverpod 3.x state management, and defence-in-depth financial
-security controls.
+A mobile banking client for the Veegil assessment, written in Flutter against the
+live Veegil API. It covers the four user stories in the brief: sign up and log in
+with a phone number as the account number, deposit, withdraw, transfer money to
+another user found through a searchable directory, a pie chart splitting deposits
+against withdrawals, and a paginated transaction list.
 
-**Key Engineering Highlights:**
+The part of the brief I treated as a correctness problem rather than a header is
+the stable `Idempotency-Key` on money-moving retries. A transaction intent is
+written to a local Hive cache under its key *before* the request goes out, and a
+connection or receive timeout deliberately leaves that intent replayable instead
+of marking it failed — a timeout means the server may already have moved the
+money. Retrying the same action, amount and recipient reuses the same key, so the
+server can collapse the duplicate. See [Idempotency](#idempotency-and-retry-safety).
 
-* **Transport security:** JWTs held in `flutter_secure_storage` (Keychain
-  `first_unlock` on iOS), and SHA-256 certificate pinning against the API's leaf
-  certificate to prevent MITM interception. The pin is supplied at build time,
-  never committed.
-* **Runtime security:** freeRASP device integrity checks (root/jailbreak,
-  hooking frameworks, tampering, unofficial install sources), screen-capture and
-  task-switcher obfuscation via `secure_application`, and a five-minute idle
-  session timeout that accounts for time spent backgrounded.
-* **Resilience:** An `IdempotencyInterceptor` plus pre-flight local caching, so a
-  network timeout on a deposit or transfer can never produce a double charge —
-  the intent is recorded under a stable idempotency key before the request is
-  sent, and a timeout deliberately leaves it replayable rather than failed.
-* **Performance:** Debounced directory search (`GET /accounts/list`) that filters
-  a cached list client-side to respect API limits, and session-scoped provider
-  teardown that releases all per-user state atomically on logout to prevent
-  cross-account data leaks.
-* **UX:** Hook-driven bottom sheets, optimistic balance updates with rollback on
-  failure, skeleton loaders, and a balance obfuscation toggle.
+Two controls go beyond the brief, which does not mention security: SHA-256
+certificate pinning and freeRASP device-integrity checks, both release-only and
+configured at build time. Session-scoped provider teardown releases all per-user
+state atomically on logout so cached data cannot leak between accounts.
+
+Stack: Flutter (Dart SDK `^3.12.2`), Riverpod 3.x, go_router, Dio, Hive,
+Material 3 with light and dark themes.
+
+### Platform target
+
+**Android is the target platform** — a release APK ships with this submission,
+and that is the intended way to run the app without a toolchain. The iOS project
+is configured and the app builds and runs on iOS, but the UI is Material 3
+throughout; there is no Cupertino adaptation. Nothing in the app is
+iOS-specific beyond Keychain-backed token storage.
 
 ## How to Run the App
 
 ### Prerequisites
 
-* Flutter SDK (stable channel), Dart SDK `^3.12.2`
-* An Android emulator, iOS simulator, or physical device
+- Flutter SDK, stable channel (developed on 3.44.8) with Dart SDK `^3.12.2`
+- An Android emulator, iOS simulator, or a physical device
 
-### Development builds
+### Run
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-Debug builds intentionally skip two release-only controls:
+No `--dart-define` flags are needed for a debug build, and there is no codegen
+step — models are hand-written `fromJson`/`toJson`, so no `build_runner`.
 
-* **freeRASP is not armed.** Its debugger and simulator callbacks force-close the
-  app, which would kill `flutter run` before the first frame.
-* **Certificate pinning is skipped** unless `CERT_PIN_SHA256` is defined, falling
-  back to the platform's trusted roots.
+### Test account
 
-To exercise pinning locally, pass the pin explicitly:
-
-```bash
-flutter run --dart-define=CERT_PIN_SHA256=<sha256-of-leaf-cert>
+```text
+Phone number: 08100177435
+Password:     password
 ```
 
-### Release builds
+Sign-up is also live: the login screen toggles to "Create Account" and posts to
+`/auth/signup`. Passwords are 8–128 characters and phone numbers are digits only,
+matching the API's rules.
 
-Release builds require all four security values. They are read via
-`String.fromEnvironment` and the app fails fast at startup if any are missing.
+### What a debug build deliberately does not do
+
+Both release-only controls are gated on `kReleaseMode`
+(`lib/core/config/security_config.dart`), so a reviewer can launch the app on an
+emulator without configuring anything:
+
+- **freeRASP is not armed.** Its `onDebug` and `onSimulator` callbacks force-close
+  the app, which would kill `flutter run` before the first frame.
+- **Certificate pinning is off**, falling back to the platform's trusted roots.
+
+Because the gate is `kReleaseMode`, passing `CERT_PIN_SHA256` to `flutter run`
+does *not* switch pinning on — pinning can only be exercised in a release build.
+On startup, `SecurityConfig.validate()` prints the active mode and states plainly
+that both controls are disabled.
+
+## Release builds
+
+A release build requires all four security values. They are read via
+`String.fromEnvironment`, are absent from version control, and the app throws a
+`StateError` at startup naming every missing one rather than shipping a
+half-configured binary.
 
 ```bash
 flutter build apk --release \
@@ -69,20 +92,29 @@ flutter build apk --release \
   --dart-define=RASP_WATCHER_MAIL=<security-report-address>
 ```
 
+The APK lands in `build/app/outputs/flutter-apk/app-release.apk`.
+
 Obtaining the values:
 
 ```bash
-# Server leaf certificate fingerprint
-openssl s_client -connect bankapi.veegil.com:443 \
+# Server leaf certificate fingerprint (strip the colons, lowercase it)
+openssl s_client -connect bankapi.veegil.com:443 </dev/null \
   | openssl x509 -noout -fingerprint -sha256
 
 # Android signing certificate hash (base64-encode the raw SHA-256 bytes)
 keytool -list -v -keystore your.keystore -alias your-alias | grep SHA-256
 ```
 
-The iOS team ID comes from the membership page of your Apple Developer account.
+`RASP_IOS_TEAM_ID` comes from the membership page of your Apple Developer
+account. `RASP_WATCHER_MAIL` is the address freeRASP sends threat reports to.
 
-### Tests
+For a release build intended for QA without hardening, `--dart-define=DISABLE_SECURITY=true`
+skips the requirement explicitly. It is deliberately loud rather than a silent
+fallback.
+
+## Tests
+
+**186 tests, all passing.** `flutter analyze` reports no issues.
 
 ```bash
 flutter analyze
@@ -91,20 +123,169 @@ flutter test test/widget_test.dart          # single file
 flutter test --plain-name "App launches"    # single test
 ```
 
-## Current Scope
+Tests mirror the `lib/` tree under `test/`. There is no mocking package — fakes
+sit at the seams the code already exposes: a fake `HttpClientAdapter` for Dio, in-memory
+implementations of `SecureTokenStorage` and `LocalTransactionCache`, and provider
+overrides for notifiers (`test/support/`).
 
-Implemented: authentication (login/signup, token persistence, session expiry),
-balance display with obfuscation toggle, deposits, transfers with directory
-search, and an income/expense breakdown chart.
+The suite pins the invariants that are expensive to get wrong: the idempotency
+status transitions including the timeout carve-out and key reuse, `releaseAll()`
+dropping all session state at once, the pagination page-counter rollback on
+failure, money minor-unit conversion, and model parsing.
 
-Not yet implemented:
+Two things are knowingly uncovered and both need a code change first, not more
+tests: `SessionTimeoutService` (its debounce reads `DateTime.now()` while
+`testWidgets` only fakes the timer clock — it needs an injectable clock) and
+`SecurityConfig` (compile-time `const` values cannot vary within one test binary;
+that needs separate `--dart-define` runs).
 
-* **Withdrawals** — `TransactionAction.withdraw` exists in the model layer, but
-  there is no repository method or UI for it.
-* **Transaction list and infinite scroll** — `PaginationNotifier` and
-  `TransactionsPaginationNotifier` are written and fetch the first page (used by
-  the dashboard chart), but no screen renders the list and nothing calls
-  `fetchNextPage()`.
-* **Pending-intent replay** — transaction intents left `pending` by a network
-  timeout are persisted to Hive but are not yet re-sent or surfaced to the user
-  on next launch.
+## Architecture
+
+Feature-first, layered `ui → providers → repositories → (Dio | Hive | secure storage)`.
+UI never touches a repository directly. Repositories are the only place `Dio` is
+used and convert `DioException` into a plain `String` message, so error handling
+is uniform from repository to snackbar.
+
+```text
+lib/
+  core/        config, models, network, providers, routing, security, storage, theme, utils
+  features/
+    auth/      login + signup, token persistence, session expiry
+    home/      dashboard, balance card, deposits-vs-withdrawals chart
+    transactions/  deposit, withdraw, transfer sheets; paginated list
+    accounts/  directory search
+```
+
+Each feature holds `models/ providers/ repositories/ ui/`.
+
+**Session isolation.** Session-scoped providers are `autoDispose` but pinned open
+for the life of the session by `ref.keepAliveForSession()`, which registers its
+`KeepAliveLink` with a `SessionKeepAliveRegistry`. Logout and session expiry call
+`releaseAll()`, closing every link at once so all cached per-user state is dropped
+together instead of leaking into the next account.
+
+**Money.** Amounts are held as `int` minor units (kobo) in a `Money` value object.
+The API speaks `double`, so conversion happens only at the JSON boundary. Currency
+is NGN.
+
+**Reconciliation after a transaction.** On success the auth and pagination
+providers are invalidated, so the balance and transaction list are refetched from
+the server rather than patched locally.
+
+**Directory search.** Three chained providers: a query notifier updated per
+keystroke, a cached copy of the directory, and a search provider that debounces
+500 ms and filters client-side to respect API limits. A superseded search
+surfaces as an error state, which the UI tolerates.
+
+**Routing.** `go_router` with two routes, `/login` and `/home`. `/home` sits
+inside a `ShellRoute` that wraps authenticated screens in the idle-timeout
+listener. A redirect reads auth state and returns `null` while auth is loading,
+which keeps the login screen from flashing during the startup token check. The
+brief said "decide the screens yourself", so deposit, withdraw and transfer are
+modal bottom sheets over the dashboard rather than separate routes.
+
+## API
+
+Base URL `https://bankapi.veegil.com/api/v1`. Auth is Bearer JWT, no cookies;
+POST bodies are `application/json`. The OpenAPI spec at
+`https://bankapi.veegil.com/openapi.json` is the authority on payload shapes, and
+`https://bankapi.veegil.com/health` is the health check.
+
+| Method | Path | Auth | Body |
+| --- | --- | --- | --- |
+| POST | `/auth/signup` | no | `{ phoneNumber, password }` → token |
+| POST | `/auth/login` | no | `{ phoneNumber, password }` → token |
+| GET | `/auth/me` | yes | current balance |
+| GET | `/accounts/list` | yes | phone directory, no balances |
+| POST | `/accounts/deposit` | yes | `{ amount }` |
+| POST | `/accounts/withdraw` | yes | `{ amount }` |
+| POST | `/accounts/transfer` | yes | `{ phoneNumber, amount }` |
+| GET | `/transactions` | yes | history, `limit` + `offset` |
+
+The JWT is held in memory only, never written to disk, so it does not survive the
+process being killed and a fresh login is required on relaunch. The token's
+`expiresIn` is tracked and `getToken()` returns `null` once it has passed. An
+`AuthInterceptor` — a `QueuedInterceptor`, so token reads serialize — injects the
+bearer token and, on any 401, clears the token and fires the session-expired
+handler.
+
+## Idempotency and retry safety
+
+`TransactionRepository._moveMoney` is the single path behind deposit, withdraw and
+transfer. In order:
+
+1. Look for an existing **replayable** intent in the Hive cache matching this
+   action, amount and recipient. "Replayable" means status `pending`.
+2. Reuse that intent's idempotency key if one was found; otherwise generate a
+   UUID v4 and write a new `pending` intent to the cache **before** the request.
+3. POST with the key passed explicitly in `Options(headers:)`, which bypasses the
+   interceptor's auto-injection.
+4. On success, mark the intent `confirmed`.
+5. On failure, mark it `failed` — **except** on `connectionTimeout` or
+   `receiveTimeout`, which leave it `pending`.
+
+Step 5 is the point. A timeout means the request may have reached the server and
+moved the money, so the intent stays live; the next attempt at the same
+action/amount/recipient finds it and sends the *same* key, letting the server
+collapse the duplicate. A non-timeout failure is a definite outcome, so marking it
+`failed` takes it out of the replayable set and the next attempt correctly gets a
+fresh key.
+
+An `IdempotencyInterceptor` also injects a UUID v4 `Idempotency-Key` on any POST
+to an `/accounts/` path that does not already carry one, so the guarantee does not
+depend on a future caller remembering.
+
+**What this does not do:** a pending intent is only reused when the user retries
+that same action themselves. Nothing re-sends pending intents automatically in the
+background, on app launch, or on network recovery, and pending intents are not
+surfaced in the UI. Reconciliation is the retry itself, not a sync loop.
+
+## Security
+
+- **Certificate pinning** — `SecurityContext(withTrustedRoots: false)` plus a
+  `badCertificateCallback` comparing `sha256(cert.der)` against `CERT_PIN_SHA256`.
+  The pinned adapter is installed only when pinning is enabled; an empty pin with
+  the callback installed would reject every handshake, which is why the branch
+  exists.
+- **freeRASP device integrity** — root/jailbreak, hooking frameworks, tampering,
+  emulator, debugger, unofficial install source, device binding and passcode
+  checks. Every threat callback shows a non-dismissible dialog and force-closes.
+- **Screen obfuscation** — the app is wrapped in `SecureApplication`/`SecureGate`
+  and blurred in the OS task switcher.
+- **Idle session timeout** — five minutes idle, with a ten-minute absolute cap
+  regardless of activity. Both account for time spent backgrounded: backgrounding
+  records a timestamp and, on resume, either expires the session or restarts with
+  the remaining time.
+- **In-memory token** — the JWT is never written to disk, so it cannot be
+  recovered from a device backup or a stolen filesystem image. The tradeoff is
+  that closing the app forces a fresh login.
+- **Session teardown** — `releaseAll()` on logout and expiry, as above.
+
+The first two are release-only by design, as described under
+[What a debug build deliberately does not do](#what-a-debug-build-deliberately-does-not-do).
+
+## Accessibility and theming
+
+Material 3 with light and dark themes, following the system setting; colours are
+read from theme roles rather than hard-coded. The balance toggle, logout action,
+loading indicators and the Load More control carry semantic labels, and the chart
+exposes its totals as a text label for screen readers. No accessibility standard
+was specified in the brief and the app has not been audited against one.
+
+## Scope and known limitations
+
+Stated plainly, because an overclaim costs more than an omission.
+
+- **Paging is a "Load More" button, not infinite scroll.** `TransactionsPaginationNotifier`
+  fetches a page at a time and the list renders a Load More button while
+  `hasMore` is true. There is no scroll-position trigger and `visibility_detector`
+  is not a dependency.
+- **Pending intents are not auto-replayed.** As described above — they are reused
+  on the next matching user-initiated attempt, never re-sent in the background.
+- **iOS is configured but not adapted.** Material 3 throughout; no Cupertino
+  widgets.
+- **The chart categorises by transaction note.** Deposits and withdrawals are
+  summed by matching the note field, matching the brief's "deposit and withdrawal
+  history" wording rather than a credit/debit split.
+- Single currency (NGN), no localization or multi-currency support.
+- No push notifications, biometric login, or transaction detail screen.
