@@ -16,11 +16,14 @@ class TransactionListSection extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Text(
-            'Recent Transactions',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Recent Transactions',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -46,14 +49,21 @@ class TransactionListSection extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: paginatedState.isFetchingMore
-                        ? const Center(child: CircularProgressIndicator.adaptive())
+                        ? const Center(
+                            child: CircularProgressIndicator.adaptive(
+                              semanticsLabel: 'Loading more transactions',
+                            ),
+                          )
                         : TextButton(
                             onPressed: () {
                               ref
                                   .read(transactionsPaginationProvider.notifier)
                                   .fetchNextPage();
                             },
-                            child: const Text('Load More'),
+                            child: const Text(
+                              'Load More',
+                              semanticsLabel: 'Load more transactions',
+                            ),
                           ),
                   ),
               ],
@@ -61,7 +71,11 @@ class TransactionListSection extends ConsumerWidget {
           },
           loading: () => const SizedBox(
             height: 120,
-            child: Center(child: CircularProgressIndicator.adaptive()),
+            child: Center(
+              child: CircularProgressIndicator.adaptive(
+                semanticsLabel: 'Loading transactions',
+              ),
+            ),
           ),
           error: (e, _) => Card(
             child: Padding(
@@ -70,12 +84,18 @@ class TransactionListSection extends ConsumerWidget {
                 children: [
                   Text(
                     'Failed to load transactions',
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                   ),
                   const SizedBox(height: 8),
                   TextButton(
-                    onPressed: () => ref.invalidate(transactionsPaginationProvider),
-                    child: const Text('Retry'),
+                    onPressed: () =>
+                        ref.invalidate(transactionsPaginationProvider),
+                    child: const Text(
+                      'Retry',
+                      semanticsLabel: 'Retry loading transactions',
+                    ),
                   ),
                 ],
               ),
