@@ -1,90 +1,124 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_charts/material_charts.dart';
-import '../../transactions/models/transaction_type.dart';
+import '../../../core/models/money.dart';
 import '../../transactions/providers/transactions_pagination_provider.dart';
+import 'chart_legend_entry.dart';
 
 class DashboardChartCard extends ConsumerWidget {
   const DashboardChartCard({super.key});
 
+  static const String depositNote = 'deposit';
+  static const String withdrawalNote = 'withdrawal';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final transactionsState = ref.watch(transactionsPaginationProvider);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return transactionsState.maybeWhen(
       data: (paginatedState) {
-        final transactions = paginatedState.items;
-        if (transactions.isEmpty) {
-          return const Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(child: Text('No transactions yet')),
-            ),
-          );
-        }
+        var depositMinorUnits = 0;
+        var withdrawalMinorUnits = 0;
 
-        double totalIncome = 0;
-        double totalExpense = 0;
-
-        for (final tx in transactions) {
-          if (tx.type == TransactionType.credit) {
-            totalIncome += tx.amount.asDouble;
-          } else if (tx.type == TransactionType.debit) {
-            totalExpense += tx.amount.asDouble;
+        for (final transaction in paginatedState.items) {
+          switch (transaction.note) {
+            case depositNote:
+              depositMinorUnits += transaction.amount.minorUnits;
+            case withdrawalNote:
+              withdrawalMinorUnits += transaction.amount.minorUnits;
           }
         }
 
-        final grossVolume = totalIncome + totalExpense;
-        if (grossVolume == 0) return const SizedBox.shrink();
-
-        final incomePercent = (totalIncome / grossVolume) * 100;
-        final expensePercent = (totalExpense / grossVolume) * 100;
+        final deposits = Money(depositMinorUnits);
+        final withdrawals = Money(withdrawalMinorUnits);
+        final total = depositMinorUnits + withdrawalMinorUnits;
 
         return Card(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(20),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MaterialPieChart(
-                  padding: EdgeInsets.zero,
-                  interactive: false,
-                  data: [
-                    PieChartData(
-                      value: incomePercent,
-                      label: 'Income',
-                      color: Colors.greenAccent,
-                    ),
-                    PieChartData(
-                      value: expensePercent,
-                      label: 'Expense',
-                      color: Colors.blueAccent,
-                    ),
-                  ],
-                  width: 100,
-                  height: 100,
+                Text(
+                  'Deposits & Withdrawals',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
+                const SizedBox(height: 16),
+                if (total == 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'No deposits or withdrawals yet.',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  Row(
                     children: [
-                      Text('Income: ₦${totalIncome.toStringAsFixed(2)}',
-                           style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      Text('Expense: ₦${totalExpense.toStringAsFixed(2)}',
-                           style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
+                      Semantics(
+                        label:
+                            'Deposits ${deposits.formatted()}, '
+                            'withdrawals ${withdrawals.formatted()}',
+                        child: MaterialPieChart(
+                          padding: EdgeInsets.zero,
+                          interactive: false,
+                          data: [
+                            PieChartData(
+                              value: depositMinorUnits / total * 100,
+                              label: 'Deposits',
+                              color: colorScheme.primary,
+                            ),
+                            PieChartData(
+                              value: withdrawalMinorUnits / total * 100,
+                              label: 'Withdrawals',
+                              color: colorScheme.tertiary,
+                            ),
+                          ],
+                          width: 100,
+                          height: 100,
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            ChartLegendEntry(
+                              color: colorScheme.primary,
+                              label: 'Deposits',
+                              amount: deposits,
+                            ),
+                            const SizedBox(height: 12),
+                            ChartLegendEntry(
+                              color: colorScheme.tertiary,
+                              label: 'Withdrawals',
+                              amount: withdrawals,
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                )
               ],
             ),
           ),
         );
       },
       orElse: () => const Card(
-        child: SizedBox(height: 140, child: Center(child: CircularProgressIndicator.adaptive())),
+        child: SizedBox(
+          height: 140,
+          child: Center(child: CircularProgressIndicator.adaptive()),
+        ),
       ),
     );
   }
