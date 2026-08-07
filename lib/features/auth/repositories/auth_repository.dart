@@ -30,6 +30,20 @@ class AuthRepository {
     }
   }
 
+  Future<bool> verifyPassword(String phone, String password) async {
+    try {
+      await _dio.post(
+        '/auth/login',
+        data: {'phoneNumber': phone, 'password': password},
+      );
+      return true;
+    } on DioException catch (e) {
+      final failure = DioExceptionManager.toApiException(e);
+      if (failure.statusCode == 400 || failure.statusCode == 401) return false;
+      throw failure;
+    }
+  }
+
   Future<void> logout() async {
     await _tokenStorage.clearToken();
   }

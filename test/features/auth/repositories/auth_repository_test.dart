@@ -137,6 +137,55 @@ void main() {
     });
   });
 
+  group('AuthRepository.verifyPassword', () {
+    test('returns true when the credentials are accepted', () async {
+      adapter.responseBody = {
+        'data': {'token': 'fresh_token', 'expiresIn': 3600, 'user': userJson},
+      };
+
+      expect(await repository.verifyPassword('08012345678', 'pw'), isTrue);
+    });
+
+    test('leaves the live session token untouched', () async {
+      await storage.saveToken('live_token', expiresIn: 3600);
+      adapter.responseBody = {
+        'data': {'token': 'fresh_token', 'expiresIn': 3600, 'user': userJson},
+      };
+
+      await repository.verifyPassword('08012345678', 'pw');
+
+      expect(storage.savedToken, 'live_token');
+    });
+
+    test('returns false when the password is rejected', () async {
+      adapter.statusCode = 401;
+      adapter.responseBody = {'message': 'Invalid credentials'};
+      adapter.errorToThrow = DioException(
+        requestOptions: RequestOptions(path: '/auth/login'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/auth/login'),
+          statusCode: 401,
+          data: {'message': 'Invalid credentials'},
+        ),
+        type: DioExceptionType.badResponse,
+      );
+
+      expect(await repository.verifyPassword('08012345678', 'wrong'), isFalse);
+    });
+
+    test('rethrows a network failure rather than reporting a bad password', () async {
+      adapter.errorToThrow = DioException(
+        requestOptions: RequestOptions(path: '/auth/login'),
+        type: DioExceptionType.connectionTimeout,
+      );
+
+      await expectLater(
+        repository.verifyPassword('08012345678', 'pw'),
+        throwsA(isA<ApiException>()),
+      );
+    });
+  });
+
   group('FakeTokenStorage', () {
     test('substitutes for the real storage contract', () {
       expect(storage, isA<SecureTokenStorage>());

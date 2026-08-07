@@ -58,6 +58,13 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     state = await AsyncValue.guard(() => _repository.authenticate('/auth/signup', phone, password));
   }
 
+  Future<bool> verifyPassword(String password) async {
+    final phone = state.value?.phoneNumber;
+    if (phone == null) return false;
+
+    return _repository.verifyPassword(phone, password);
+  }
+
   Future<void> logout() async {
     await _repository.logout();
     state = const AsyncData(null);
