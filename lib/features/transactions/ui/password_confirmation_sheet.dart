@@ -12,13 +12,18 @@ class PasswordConfirmationSheet extends HookConsumerWidget {
   final String action;
 
   static Future<bool> show(BuildContext context, {required String action}) async {
-    final confirmed = await showModalBottomSheet<bool>(
+    return await verify(context, action: action) != null;
+  }
+
+  static Future<String?> verify(
+    BuildContext context, {
+    required String action,
+  }) {
+    return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (_) => PasswordConfirmationSheet(action: action),
     );
-
-    return confirmed ?? false;
   }
 
   @override
@@ -49,7 +54,7 @@ class PasswordConfirmationSheet extends HookConsumerWidget {
         if (!context.mounted) return;
 
         if (matched) {
-          Navigator.of(context).pop(true);
+          Navigator.of(context).pop(password);
           return;
         }
 

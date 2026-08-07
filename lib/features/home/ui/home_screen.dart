@@ -9,6 +9,7 @@ import '../../transactions/ui/transaction_list_section.dart';
 import '../providers/balance_obfuscation_provider.dart';
 import 'dashboard_chart_card.dart';
 import 'home_action_button.dart';
+import 'settings_bottom_sheet.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -22,6 +23,14 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Veegil'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              SettingsBottomSheet.show(context);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Log out',
