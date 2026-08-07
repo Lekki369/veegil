@@ -33,8 +33,22 @@ class SessionTimeoutService with WidgetsBindingObserver {
   late DateTime _lastResetTime;
   void Function(SessionEndReason reason)? _onSessionExpired;
   bool _isRunning = false;
+  int _suppressionDepth = 0;
 
   bool get isRunning => _isRunning;
+
+  @visibleForTesting
+  bool get isSuppressed => _suppressionDepth > 0;
+
+  Future<T> suppressWhile<T>(Future<T> Function() action) async {
+    _suppressionDepth++;
+    try {
+      return await action();
+    } finally {
+      _suppressionDepth--;
+      if (_suppressionDepth == 0) resetTimer(force: true);
+    }
+  }
 
   void start({
     required void Function(SessionEndReason reason) onSessionExpired,
@@ -68,11 +82,11 @@ class SessionTimeoutService with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
   }
 
-  void resetTimer() {
+  void resetTimer({bool force = false}) {
     if (!_isRunning) return;
 
     final now = _now();
-    if (now.difference(_lastResetTime) < _debounceInterval) return;
+    if (!force && now.difference(_lastResetTime) < _debounceInterval) return;
 
     _lastResetTime = now;
     _idleTimer?.cancel();
@@ -82,6 +96,7 @@ class SessionTimeoutService with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!_isRunning) return;
+    if (isSuppressed) return;
 
     switch (state) {
       case AppLifecycleState.paused:

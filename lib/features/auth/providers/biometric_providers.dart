@@ -11,12 +11,7 @@ final biometricCredentialStoreProvider = Provider<BiometricCredentialStore>(
   (ref) => BiometricCredentialStore(),
 );
 
-// Whether the user has opted into biometric unlock on this device.
-//
-// Device-scoped, not account-scoped: SharedPreferences has no notion of a user.
-// AuthNotifier.logout() turns it off so the next account cannot inherit the
-// previous one's opt-in. See [rememberedPhoneProvider] for the matching guard
-// that stops a stored credential being replayed for a different phone number.
+
 final biometricEnabledProvider =
     NotifierProvider<BiometricEnabledNotifier, bool>(
   BiometricEnabledNotifier.new,

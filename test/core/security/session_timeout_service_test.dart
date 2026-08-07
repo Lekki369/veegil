@@ -1,4 +1,5 @@
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veegil/core/security/session_end_reason.dart';
 import 'package:veegil/core/security/session_timeout_service.dart';
@@ -184,6 +185,126 @@ void main() {
 
         expect(reasons, isEmpty);
         expect(service.isRunning, isFalse);
+      });
+    });
+  });
+
+  group('SessionTimeoutService biometric prompt suppression', () {
+    test('the backgrounding an OS prompt causes does not end the session', () {
+      fakeAsync((async) {
+        final reasons = <SessionEndReason>[];
+        final service = serviceFor(async)
+          ..start(onSessionExpired: reasons.add);
+
+        service.suppressWhile(() async {
+          service.didChangeAppLifecycleState(AppLifecycleState.inactive);
+          service.didChangeAppLifecycleState(AppLifecycleState.paused);
+          async.elapse(const Duration(seconds: 20));
+          service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        });
+        async.flushMicrotasks();
+
+        expect(reasons, isEmpty);
+        expect(service.isRunning, isTrue);
+        expect(service.isSuppressed, isFalse);
+
+        service.stop();
+      });
+    });
+
+    test('a prompt left open past the idle window still expires the session', () {
+      fakeAsync((async) {
+        final reasons = <SessionEndReason>[];
+        final service = serviceFor(async)
+          ..start(onSessionExpired: reasons.add);
+
+        service.suppressWhile(() async {
+          service.didChangeAppLifecycleState(AppLifecycleState.paused);
+          async.elapse(const Duration(minutes: 6));
+        });
+        async.flushMicrotasks();
+
+        expect(reasons, [SessionEndReason.idleTimeout]);
+      });
+    });
+
+    test('a prompt cannot push back the absolute cap', () {
+      fakeAsync((async) {
+        final reasons = <SessionEndReason>[];
+        final service = serviceFor(async)
+          ..start(onSessionExpired: reasons.add);
+
+        for (var minute = 1; minute <= 9; minute++) {
+          async.elapse(const Duration(minutes: 1));
+          service.resetTimer();
+        }
+
+        expect(reasons, isEmpty);
+
+        service.suppressWhile(() async {
+          service.didChangeAppLifecycleState(AppLifecycleState.paused);
+          async.elapse(const Duration(minutes: 1));
+        });
+        async.flushMicrotasks();
+
+        expect(reasons, [SessionEndReason.absoluteTimeout]);
+      });
+    });
+
+    test('leaving the prompt restarts the idle countdown', () {
+      fakeAsync((async) {
+        final reasons = <SessionEndReason>[];
+        final service = serviceFor(async)
+          ..start(onSessionExpired: reasons.add);
+
+        async.elapse(const Duration(minutes: 4));
+
+        service.suppressWhile(() async {
+          async.elapse(const Duration(seconds: 20));
+        });
+        async.flushMicrotasks();
+
+        async.elapse(const Duration(minutes: 4));
+
+        expect(reasons, isEmpty);
+
+        service.stop();
+      });
+    });
+
+    test('honours lifecycle events again once the prompt is done', () {
+      fakeAsync((async) {
+        final reasons = <SessionEndReason>[];
+        final service = serviceFor(async)
+          ..start(onSessionExpired: reasons.add);
+
+        service.suppressWhile(() async {
+          service.didChangeAppLifecycleState(AppLifecycleState.paused);
+          service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        });
+        async.flushMicrotasks();
+
+        service.didChangeAppLifecycleState(AppLifecycleState.paused);
+        async.elapse(const Duration(minutes: 6));
+        service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+        expect(reasons, [SessionEndReason.idleTimeout]);
+      });
+    });
+
+    test('nested suppression only lifts when the outermost prompt ends', () {
+      fakeAsync((async) {
+        final service = serviceFor(async)..start(onSessionExpired: (_) {});
+
+        service.suppressWhile(() async {
+          await service.suppressWhile(() async {});
+          expect(service.isSuppressed, isTrue);
+        });
+        async.flushMicrotasks();
+
+        expect(service.isSuppressed, isFalse);
+
+        service.stop();
       });
     });
   });

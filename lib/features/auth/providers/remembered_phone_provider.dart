@@ -1,13 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../home/providers/balance_obfuscation_provider.dart';
 
-// The phone number the user last logged in with, remembered only when they ask
-// for it. Not a secret: it is the account number, and /accounts/list already
-// publishes every one of them.
-//
-// It also serves as the account guard for biometric login. The stored password
-// belongs to whichever account enabled the toggle, so a mismatch between this
-// value and the phone in the field means the credential is not theirs to use.
+
 final rememberedPhoneProvider =
     NotifierProvider<RememberedPhoneNotifier, String?>(
   RememberedPhoneNotifier.new,
