@@ -60,16 +60,12 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     await _releaseSessionPins();
   }
 
-  void updateBalanceLocally(double amountDelta) {
-    if (state.value != null) {
-      final currentUser = state.value!;
-      final newBalance = currentUser.balance.asDouble + amountDelta;
-      state = AsyncData(
-        currentUser.copyWith(
-          balance: Money.fromDouble(newBalance),
-        ),
-      );
-    }
+  void syncBalance(Money balance) {
+    final user = state.value;
+    if (user == null) return;
+    if (user.balance == balance) return;
+
+    state = AsyncData(user.copyWith(balance: balance));
   }
 
   Future<void> handleSessionExpired() async {
