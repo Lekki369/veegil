@@ -132,11 +132,11 @@ The suite pins the invariants that are expensive to get wrong: the idempotency
 status transitions including the timeout carve-out, key reuse, and the replay
 window that stops a stale intent being replayed as a new payment; `releaseAll()`
 dropping all session state at once; the pagination page-counter rollback on
-failure; money minor-unit conversion; and model parsing.
+failure; money minor-unit conversion; model parsing; the client-side balance gate
+that keeps an unaffordable withdrawal off the wire; and the absolute session cap
+that user activity cannot push back.
 
-Two things are knowingly uncovered and both need a code change first, not more
-tests: `SessionTimeoutService` (its debounce reads `DateTime.now()` while
-`testWidgets` only fakes the timer clock — it needs an injectable clock) and
+One thing is knowingly uncovered and needs a code change first, not more tests:
 `SecurityConfig` (compile-time `const` values cannot vary within one test binary;
 that needs separate `--dart-define` runs).
 
@@ -144,8 +144,11 @@ that needs separate `--dart-define` runs).
 
 Feature-first, layered `ui → providers → repositories → (Dio | Hive | secure storage)`.
 UI never touches a repository directly. Repositories are the only place `Dio` is
-used and convert `DioException` into a plain `String` message, so error handling
-is uniform from repository to snackbar.
+used and convert `DioException` into a typed `ApiException` carrying the server's
+`message`, `code` and `data`. Because its `toString()` returns the message, error
+handling stays uniform from repository to snackbar, while code that needs the
+detail — an `INSUFFICIENT_FUNDS` code and the authoritative balance alongside it —
+can branch on the type.
 
 ```text
 lib/
@@ -264,7 +267,9 @@ surfaced in the UI. Reconciliation is the retry itself, not a sync loop.
 - **Idle session timeout** — five minutes idle, with a ten-minute absolute cap
   regardless of activity. Both account for time spent backgrounded: backgrounding
   records a timestamp and, on resume, either expires the session or restarts with
-  the remaining time.
+  the remaining time. Whichever of the three exits fires — idle, absolute cap, or
+  a 401 rejecting the token mid-request — the login screen explains which one, in
+  a sheet, rather than dropping the user there unannounced.
 - **In-memory token** — the JWT is never written to disk, so it cannot be
   recovered from a device backup or a stolen filesystem image. The tradeoff is
   that closing the app forces a fresh login.
@@ -298,6 +303,11 @@ Stated plainly, because an overclaim costs more than an omission.
   is not a dependency.
 - **Pending intents are not auto-replayed.** As described above — they are reused
   on the next matching user-initiated attempt, never re-sent in the background.
+- **The balance gate is advisory, not authoritative.** The sheets block an amount
+  above the known balance before sending anything, but the server remains the
+  arbiter: if the local figure is stale, the request goes out, comes back
+  `INSUFFICIENT_FUNDS`, and the app corrects the displayed balance from the
+  error body rather than pretending it was right.
 - **iOS is configured but not adapted.** Material 3 throughout; no Cupertino
   widgets.
 - **The chart categorises by transaction note.** Deposits and withdrawals are
