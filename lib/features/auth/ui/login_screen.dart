@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import '../providers/auth_providers.dart';
+import '../providers/biometric_providers.dart';
+import '../providers/remembered_phone_provider.dart';
 import '../providers/session_end_reason_provider.dart';
 import '../../../core/utils/ui_feedback.dart';
 import 'session_ended_sheet.dart';
@@ -18,6 +20,24 @@ class LoginScreen extends HookConsumerWidget {
     final authState = ref.watch(authNotifierProvider);
 
     final sessionEndReason = ref.watch(sessionEndReasonProvider);
+
+    final biometricAccount = ref.watch(biometricAccountProvider);
+    final biometricEnabled = ref.watch(biometricEnabledProvider);
+    final rememberedPhone = ref.watch(rememberedPhoneProvider);
+
+    final canUnlock = !isSignUp.value &&
+        biometricEnabled &&
+        biometricAccount != null &&
+        (ref.watch(biometricAvailabilityProvider).asData?.value.isAvailable ??
+            false);
+
+    useEffect(() {
+      final prefill = rememberedPhone ?? biometricAccount;
+      if (prefill != null && phoneController.text.isEmpty) {
+        phoneController.text = prefill;
+      }
+      return null;
+    }, [rememberedPhone, biometricAccount]);
 
     useEffect(() {
       if (sessionEndReason == null) return null;
@@ -135,6 +155,16 @@ class LoginScreen extends HookConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (canUnlock)
+                    OutlinedButton.icon(
+                      onPressed: authState.isLoading
+                          ? null
+                          : () => ref
+                              .read(authNotifierProvider.notifier)
+                              .loginWithBiometrics(),
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Log in with biometrics'),
+                    ),
                   TextButton(
                     onPressed: () => isSignUp.value = !isSignUp.value,
                     child: Text(

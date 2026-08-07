@@ -281,9 +281,18 @@ surfaced in the UI. Reconciliation is the retry itself, not a sync loop.
   Password confirmation posts to `/auth/login` (the only endpoint that checks a
   password) but deliberately discards the token it returns, so confirming a
   payment cannot mint a fresh session and quietly extend the absolute cap.
+- **Biometric login is opt-in and account-bound** — enabling it in Settings asks
+  for the account password once, verifies it against the server, and only then
+  writes it to hardware-backed storage (`biometric_storage`, which gates reads
+  behind Face ID / fingerprint and is invalidated by the OS if the enrolled set
+  changes). The stored password belongs to exactly one phone number; signing in
+  as a different account, or changing the number on the login form, hides the
+  biometric button rather than unlocking someone else's credential. Turning the
+  toggle off, or a store the OS has invalidated, clears the secret.
 - **In-memory token** — the JWT is never written to disk, so it cannot be
   recovered from a device backup or a stolen filesystem image. The tradeoff is
-  that closing the app forces a fresh login.
+  that closing the app forces a fresh login. Biometric login trades a stored
+  password for that convenience; without it, no credential is persisted at all.
 - **Encrypted transaction cache** — the Hive box holding pending intents records
   amounts and recipient phone numbers, so it is encrypted with AES. The 32-byte
   key is generated with `Random.secure()` on first launch and held in

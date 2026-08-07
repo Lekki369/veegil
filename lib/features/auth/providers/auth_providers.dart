@@ -3,6 +3,8 @@ import '../../../core/storage/secure_token_storage.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/session_keep_alive_ref.dart';
 import '../../../core/security/session_end_reason.dart';
+import 'biometric_providers.dart';
+import 'remembered_phone_provider.dart';
 import '../../../core/models/money.dart';
 import '../repositories/auth_repository.dart';
 import '../models/user_model.dart';
@@ -51,11 +53,25 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
   Future<void> login(String phone, String password) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() => _repository.authenticate('/auth/login', phone, password));
+    await _dropEnrolmentFromAnotherAccount();
   }
 
   Future<void> signup(String phone, String password) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() => _repository.authenticate('/auth/signup', phone, password));
+    await _dropEnrolmentFromAnotherAccount();
+  }
+
+  Future<void> _dropEnrolmentFromAnotherAccount() async {
+    final phoneNumber = state.value?.phoneNumber;
+    if (phoneNumber == null) return;
+
+    await ref.read(biometricEnrolmentProvider).forgetUnlessAccountIs(phoneNumber);
+
+    final remembered = ref.read(rememberedPhoneProvider);
+    if (remembered != null && remembered != phoneNumber) {
+      await ref.read(rememberedPhoneProvider.notifier).remember(phoneNumber);
+    }
   }
 
   Future<bool> verifyPassword(String password) async {
@@ -66,9 +82,25 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
   }
 
   Future<void> logout() async {
+    await ref.read(biometricEnrolmentProvider).forget();
     await _repository.logout();
     state = const AsyncData(null);
     await _releaseSessionPins();
+  }
+
+  Future<bool> loginWithBiometrics() async {
+    final phone = ref.read(biometricAccountProvider);
+    if (phone == null) return false;
+
+    final unlocked = await ref
+        .read(sessionTimeoutServiceProvider)
+        .suppressWhile(() => ref.read(biometricCredentialStoreProvider).read());
+
+    final password = unlocked.password;
+    if (password == null) return unlocked.result.isSilent;
+
+    await login(phone, password);
+    return true;
   }
 
   void syncBalance(Money balance) {

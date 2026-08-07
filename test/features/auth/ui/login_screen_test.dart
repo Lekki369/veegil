@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:veegil/core/security/biometric_availability.dart';
 import 'package:veegil/core/security/session_end_reason.dart';
 import 'package:veegil/features/auth/models/user_model.dart';
 import 'package:veegil/features/auth/providers/auth_providers.dart';
+import 'package:veegil/features/auth/providers/biometric_providers.dart';
+import 'package:veegil/features/home/providers/balance_obfuscation_provider.dart';
 import 'package:veegil/features/auth/providers/session_end_reason_provider.dart';
 import 'package:veegil/features/auth/ui/login_screen.dart';
 import 'package:veegil/features/auth/ui/session_ended_sheet.dart';
@@ -16,11 +19,24 @@ void main() {
 
   Future<ProviderContainer> pumpLoginScreen(
     WidgetTester tester,
-    SessionEndReason? reason,
-  ) async {
+    SessionEndReason? reason, {
+    BiometricAvailability availability = BiometricAvailability.unavailable,
+    String? enrolledAccount,
+  }) async {
+    SharedPreferences.setMockInitialValues({
+      if (enrolledAccount != null) ...{
+        'biometric_account': enrolledAccount,
+        'biometric_enabled': true,
+      },
+    });
+
     final container = ProviderContainer(
       overrides: [
         authNotifierProvider.overrideWith(SignedOutAuthNotifier.new),
+        sharedPreferencesProvider.overrideWithValue(
+          await SharedPreferences.getInstance(),
+        ),
+        biometricAvailabilityProvider.overrideWith((_) async => availability),
       ],
     );
     addTearDown(container.dispose);
@@ -120,6 +136,76 @@ void main() {
       expect(find.byType(SessionEndedSheet), findsOneWidget);
       expect(find.text(SessionEndReason.tokenRejected.title), findsOneWidget);
       expect(container.read(sessionEndReasonProvider), isNull);
+    });
+  });
+
+  group('LoginScreen biometric unlock', () {
+    testWidgets('offers the unlock button once an account is enrolled', (tester) async {
+      await pumpLoginScreen(
+        tester,
+        null,
+        availability: BiometricAvailability.available,
+        enrolledAccount: '08134763507',
+      );
+
+      expect(find.text('Log in with biometrics'), findsOneWidget);
+    });
+
+    testWidgets('prefills the enrolled phone number', (tester) async {
+      await pumpLoginScreen(
+        tester,
+        null,
+        availability: BiometricAvailability.available,
+        enrolledAccount: '08134763507',
+      );
+
+      expect(find.text('08134763507'), findsOneWidget);
+    });
+
+    testWidgets('hides the unlock button when nothing is enrolled', (tester) async {
+      await pumpLoginScreen(
+        tester,
+        null,
+        availability: BiometricAvailability.available,
+      );
+
+      expect(find.text('Log in with biometrics'), findsNothing);
+    });
+
+    testWidgets('hides the unlock button when the device cannot do biometrics', (tester) async {
+      await pumpLoginScreen(
+        tester,
+        null,
+        availability: BiometricAvailability.unavailable,
+        enrolledAccount: '08134763507',
+      );
+
+      expect(find.text('Log in with biometrics'), findsNothing);
+    });
+
+    testWidgets('hides the unlock button when enrolment is not yet set up', (tester) async {
+      await pumpLoginScreen(
+        tester,
+        null,
+        availability: BiometricAvailability.noneEnrolled,
+        enrolledAccount: '08134763507',
+      );
+
+      expect(find.text('Log in with biometrics'), findsNothing);
+    });
+
+    testWidgets('does not offer biometric unlock on the sign up form', (tester) async {
+      await pumpLoginScreen(
+        tester,
+        null,
+        availability: BiometricAvailability.available,
+        enrolledAccount: '08134763507',
+      );
+
+      await tester.tap(find.text("Don't have an account? Sign Up"));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Log in with biometrics'), findsNothing);
     });
   });
 }
