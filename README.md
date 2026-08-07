@@ -31,8 +31,8 @@ Material 3 with light and dark themes.
 **Android is the target platform** — a release APK ships with this submission,
 and that is the intended way to run the app without a toolchain. The iOS project
 is configured and the app builds and runs on iOS, but the UI is Material 3
-throughout; there is no Cupertino adaptation. Nothing in the app is
-iOS-specific beyond Keychain-backed token storage.
+throughout; there is no Cupertino adaptation. The only iOS-specific behaviour is
+the Keychain accessibility class on the transaction-cache encryption key.
 
 ## How to Run the App
 
@@ -114,7 +114,7 @@ fallback.
 
 ## Tests
 
-**186 tests, all passing.** `flutter analyze` reports no issues.
+**193 tests, all passing.** `flutter analyze` reports no issues.
 
 ```bash
 flutter analyze
@@ -124,14 +124,15 @@ flutter test --plain-name "App launches"    # single test
 ```
 
 Tests mirror the `lib/` tree under `test/`. There is no mocking package — fakes
-sit at the seams the code already exposes: a fake `HttpClientAdapter` for Dio, in-memory
-implementations of `SecureTokenStorage` and `LocalTransactionCache`, and provider
-overrides for notifiers (`test/support/`).
+sit at the seams the code already exposes: a fake `HttpClientAdapter` for Dio,
+in-memory implementations of `SecureTokenStorage` and `LocalTransactionCache`,
+and provider overrides for notifiers (`test/support/`).
 
 The suite pins the invariants that are expensive to get wrong: the idempotency
-status transitions including the timeout carve-out and key reuse, `releaseAll()`
-dropping all session state at once, the pagination page-counter rollback on
-failure, money minor-unit conversion, and model parsing.
+status transitions including the timeout carve-out, key reuse, and the replay
+window that stops a stale intent being replayed as a new payment; `releaseAll()`
+dropping all session state at once; the pagination page-counter rollback on
+failure; money minor-unit conversion; and model parsing.
 
 Two things are knowingly uncovered and both need a code change first, not more
 tests: `SessionTimeoutService` (its debounce reads `DateTime.now()` while
@@ -215,7 +216,8 @@ handler.
 transfer. In order:
 
 1. Look for an existing **replayable** intent in the Hive cache matching this
-   action, amount and recipient. "Replayable" means status `pending`.
+   action, amount and recipient. "Replayable" means status `pending` *and*
+   recorded within the last five minutes.
 2. Reuse that intent's idempotency key if one was found; otherwise generate a
    UUID v4 and write a new `pending` intent to the cache **before** the request.
 3. POST with the key passed explicitly in `Options(headers:)`, which bypasses the
@@ -230,6 +232,13 @@ action/amount/recipient finds it and sends the *same* key, letting the server
 collapse the duplicate. A non-timeout failure is a definite outcome, so marking it
 `failed` takes it out of the replayable set and the next attempt correctly gets a
 fresh key.
+
+The five-minute window in step 1 matters as much as the reuse itself. A genuine
+retry follows its timeout within seconds, so a short window covers it. Without a
+bound, depositing ₦1,000 today would reuse the key from a ₦1,000 deposit that
+timed out last week, and the server would collapse a deliberate second deposit as
+a duplicate — trading a double charge for a silently dropped payment. Intents
+older than the window are left `pending` on disk but are no longer matched.
 
 An `IdempotencyInterceptor` also injects a UUID v4 `Idempotency-Key` on any POST
 to an `/accounts/` path that does not already carry one, so the guarantee does not
@@ -259,6 +268,13 @@ surfaced in the UI. Reconciliation is the retry itself, not a sync loop.
 - **In-memory token** — the JWT is never written to disk, so it cannot be
   recovered from a device backup or a stolen filesystem image. The tradeoff is
   that closing the app forces a fresh login.
+- **Encrypted transaction cache** — the Hive box holding pending intents records
+  amounts and recipient phone numbers, so it is encrypted with AES. The 32-byte
+  key is generated with `Random.secure()` on first launch and held in
+  `flutter_secure_storage` (Keychain / Keystore), never in the box itself. A box
+  that cannot be decrypted — an upgrade from an unencrypted build, or a restore
+  onto a device whose Keychain entry is gone — is discarded and recreated rather
+  than failing startup.
 - **Session teardown** — `releaseAll()` on logout and expiry, as above.
 
 The first two are release-only by design, as described under
