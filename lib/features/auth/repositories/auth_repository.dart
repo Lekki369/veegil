@@ -17,7 +17,7 @@ class AuthRepository {
       await _tokenStorage.saveToken(data['token'] as String, expiresIn: expiresIn);
       return UserModel.fromJson(data['user'] as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw DioExceptionManager.getErrorMessage(e);
+      throw DioExceptionManager.toApiException(e);
     }
   }
 
@@ -26,7 +26,7 @@ class AuthRepository {
       final response = await _dio.get('/auth/me');
       return UserModel.fromJson(response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw DioExceptionManager.getErrorMessage(e);
+      throw DioExceptionManager.toApiException(e);
     }
   }
 

@@ -29,7 +29,7 @@ class TransactionRepository {
         TransactionModel.fromJson,
       );
     } on DioException catch (e) {
-      throw DioExceptionManager.getErrorMessage(e);
+      throw DioExceptionManager.toApiException(e);
     }
   }
 
@@ -113,7 +113,7 @@ class TransactionRepository {
           TransactionSyncStatus.failed,
         );
       }
-      throw DioExceptionManager.getErrorMessage(e);
+      throw DioExceptionManager.toApiException(e);
     }
   }
 }

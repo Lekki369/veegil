@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veegil/core/network/exceptions/api_exception.dart';
 import 'package:veegil/core/storage/secure_token_storage.dart';
 import 'package:veegil/features/auth/repositories/auth_repository.dart';
 
@@ -72,13 +73,17 @@ void main() {
       expect(storage.savedExpiresIn, isNull);
     });
 
-    test('throws the mapped message as a String on failure', () async {
+    test('throws the mapped message as an ApiException on failure', () async {
       adapter.statusCode = 401;
       adapter.responseBody = {'message': 'Invalid credentials'};
 
       await expectLater(
         repository.authenticate('/auth/login', '08012345678', 'pw'),
-        throwsA(isA<String>().having((m) => m, 'message', 'Invalid credentials')),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.message, 'message', 'Invalid credentials')
+              .having((e) => e.statusCode, 'statusCode', 401),
+        ),
       );
     });
 
@@ -104,13 +109,13 @@ void main() {
       expect(adapter.lastRequest.path, '/auth/me');
     });
 
-    test('throws the mapped message as a String on failure', () async {
+    test('throws the mapped message as an ApiException on failure', () async {
       adapter.statusCode = 500;
       adapter.responseBody = {'message': 'Server exploded'};
 
       await expectLater(
         repository.fetchCurrentUser(),
-        throwsA(isA<String>()),
+        throwsA(isA<ApiException>()),
       );
     });
   });

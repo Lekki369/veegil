@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veegil/core/network/exceptions/api_exception.dart';
 import 'package:veegil/features/accounts/repositories/accounts_repository.dart';
 
 import '../../../support/fake_http_client_adapter.dart';
@@ -54,13 +55,16 @@ void main() {
       expect(await repository.fetchDirectory(), isEmpty);
     });
 
-    test('throws the mapped message as a String on failure', () async {
+    test('throws the mapped message as an ApiException on failure', () async {
       adapter.statusCode = 503;
       adapter.responseBody = {'message': 'Directory unavailable'};
 
       await expectLater(
         repository.fetchDirectory(),
-        throwsA(isA<String>().having((m) => m, 'message', 'Directory unavailable')),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.message, 'message', 'Directory unavailable'),
+        ),
       );
     });
   });

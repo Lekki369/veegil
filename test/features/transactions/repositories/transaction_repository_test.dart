@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veegil/core/network/exceptions/api_exception.dart';
 import 'package:veegil/features/transactions/models/transaction_action.dart';
 import 'package:veegil/features/transactions/models/transaction_sync_status.dart';
 import 'package:veegil/features/transactions/repositories/transaction_repository.dart';
@@ -121,7 +122,10 @@ void main() {
 
         expect(
           () => repository.deposit(amount: 100.0),
-          throwsA('Insufficient funds'),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.message, 'message', 'Insufficient funds'),
+          ),
         );
       });
     });
@@ -200,7 +204,10 @@ void main() {
 
         expect(
           () => repository.fetchTransactions(limit: 50, offset: 0),
-          throwsA('Server error'),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.message, 'message', 'Server error'),
+          ),
         );
       });
     });
