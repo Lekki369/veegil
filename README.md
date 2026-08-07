@@ -270,6 +270,17 @@ surfaced in the UI. Reconciliation is the retry itself, not a sync loop.
   the remaining time. Whichever of the three exits fires — idle, absolute cap, or
   a 401 rejecting the token mid-request — the login screen explains which one, in
   a sheet, rather than dropping the user there unannounced.
+- **Every payment is authorised** — no withdrawal or transfer reaches the network
+  until the user re-proves who they are, naming the amount and recipient in the
+  prompt so they approve a specific payment rather than a vague one. With
+  biometrics enabled that is Face ID or a fingerprint; otherwise, and whenever a
+  biometric fails or is locked out, it falls back to the account password. A
+  cancelled prompt abandons the payment silently, because changing your mind is
+  not an error. Biometric success authorises on its own — the user already holds a
+  valid token, so no password is stored for payments and none is sent.
+  Password confirmation posts to `/auth/login` (the only endpoint that checks a
+  password) but deliberately discards the token it returns, so confirming a
+  payment cannot mint a fresh session and quietly extend the absolute cap.
 - **In-memory token** — the JWT is never written to disk, so it cannot be
   recovered from a device backup or a stolen filesystem image. The tradeoff is
   that closing the app forces a fresh login.
@@ -308,6 +319,15 @@ Stated plainly, because an overclaim costs more than an omission.
   arbiter: if the local figure is stale, the request goes out, comes back
   `INSUFFICIENT_FUNDS`, and the app corrects the displayed balance from the
   error body rather than pretending it was right.
+- **Biometric login is not offered; biometrics authorise payments only.** Signing
+  in always takes the password, because the token lives in memory and dies with
+  the process — there is no session for a biometric to unlock at launch. Offering
+  it would mean storing the password to replay, which is a materially worse
+  trade than the one it saves.
+- **Biometric enrolment changes are handled by the OS prompt, not by us.** Adding
+  a new face or fingerprint does not invalidate anything on our side, since
+  nothing is stored behind the biometric; the prompt simply reflects whatever the
+  device currently accepts.
 - **iOS is configured but not adapted.** Material 3 throughout; no Cupertino
   widgets.
 - **The chart categorises by transaction note.** Deposits and withdrawals are

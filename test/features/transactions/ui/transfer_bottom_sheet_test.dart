@@ -8,6 +8,7 @@ import 'package:veegil/features/accounts/models/directory_user_model.dart';
 import 'package:veegil/features/accounts/providers/directory_search_provider.dart';
 import 'package:veegil/features/auth/models/user_model.dart';
 import 'package:veegil/features/auth/providers/auth_providers.dart';
+import 'package:veegil/features/transactions/providers/payment_authorisation_provider.dart';
 import 'package:veegil/features/transactions/providers/transaction_repository_provider.dart';
 import 'package:veegil/features/transactions/repositories/transaction_repository.dart';
 import 'package:veegil/features/transactions/ui/available_balance_label.dart';
@@ -16,6 +17,7 @@ import 'package:veegil/features/transactions/ui/transfer_bottom_sheet.dart';
 import '../../../support/fake_auth_notifier.dart';
 import '../../../support/fake_http_client_adapter.dart';
 import '../../../support/fake_local_transaction_cache.dart';
+import '../../../support/fake_payment_authoriser.dart';
 
 void main() {
   late FakeHttpClientAdapter adapter;
@@ -42,13 +44,20 @@ void main() {
     repository = TransactionRepository(dio, cache);
   });
 
-  Future<void> pumpSheet(WidgetTester tester, {UserModel? user}) async {
+  Future<void> pumpSheet(
+    WidgetTester tester, {
+    UserModel? user,
+    PaymentAuthoriser? authoriser,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           transactionRepositoryProvider.overrideWithValue(repository),
           authNotifierProvider.overrideWith(() => FakeAuthNotifier(user)),
           directorySearchProvider.overrideWith((ref) => <DirectoryUser>[]),
+          paymentAuthorisationProvider.overrideWithValue(
+            authoriser ?? FakePaymentAuthoriser(),
+          ),
         ],
         child: const MaterialApp(
           home: Scaffold(body: TransferBottomSheet()),

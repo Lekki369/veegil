@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../models/amount_validation.dart';
+import '../providers/payment_authorisation_provider.dart';
 import '../providers/transaction_action_provider.dart';
 import '../providers/transactions_pagination_provider.dart';
 import '../../auth/providers/auth_providers.dart';
@@ -52,6 +53,31 @@ class WithdrawBottomSheet extends HookConsumerWidget {
     });
 
     final actionState = ref.watch(transactionActionProvider);
+    final authorising = useState(false);
+
+    Future<void> confirmWithdrawal() async {
+      HapticFeedback.lightImpact();
+
+      final amount = AmountValidation.parse(amountController.text);
+      if (amount == null) return;
+
+      authorising.value = true;
+      final authorisation = await ref.read(paymentAuthorisationProvider).authorise(
+            context,
+            action: 'withdraw ${amount.formatted()}',
+          );
+      if (!context.mounted) return;
+      authorising.value = false;
+
+      if (authorisation != PaymentAuthorisation.granted) return;
+
+      actionTriggered.value = true;
+      await ref.read(transactionActionProvider.notifier).executeWithdraw(
+            amount: amount.asDouble,
+          );
+    }
+
+    final busy = actionState.isLoading || authorising.value;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -97,17 +123,7 @@ class WithdrawBottomSheet extends HookConsumerWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: (problem.value != null || actionState.isLoading)
-                  ? null
-                  : () {
-                      HapticFeedback.lightImpact();
-                      actionTriggered.value = true;
-                      final rawAmount = amountController.text.replaceAll(',', '');
-                      final amount = double.parse(rawAmount);
-                      ref.read(transactionActionProvider.notifier).executeWithdraw(
-                        amount: amount,
-                      );
-                    },
+              onPressed: (problem.value != null || busy) ? null : confirmWithdrawal,
               child: actionState.isLoading
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Text('Confirm Withdrawal'),

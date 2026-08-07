@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/security/biometric_credential_store.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/security/session_timeout_service.dart';
 import '../../home/providers/balance_obfuscation_provider.dart';
 
 final biometricServiceProvider = Provider<BiometricService>(
@@ -11,6 +12,9 @@ final biometricCredentialStoreProvider = Provider<BiometricCredentialStore>(
   (ref) => BiometricCredentialStore(),
 );
 
+final sessionTimeoutServiceProvider = Provider<SessionTimeoutService>(
+  (ref) => SessionTimeoutService.instance,
+);
 
 final biometricEnabledProvider =
     NotifierProvider<BiometricEnabledNotifier, bool>(

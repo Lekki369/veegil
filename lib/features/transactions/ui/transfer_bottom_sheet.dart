@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../models/amount_validation.dart';
+import '../providers/payment_authorisation_provider.dart';
 import '../providers/transaction_action_provider.dart';
 import '../providers/transactions_pagination_provider.dart';
 import '../../accounts/providers/directory_search_provider.dart';
@@ -68,6 +69,34 @@ class TransferBottomSheet extends HookConsumerWidget {
     final actionState = ref.watch(transactionActionProvider);
 
     final isFormValid = amountProblem.value == null && isPhoneValid.value;
+    final authorising = useState(false);
+
+    Future<void> confirmTransfer() async {
+      HapticFeedback.lightImpact();
+
+      final amount = AmountValidation.parse(amountController.text);
+      if (amount == null) return;
+
+      final recipient = phoneController.text.trim();
+
+      authorising.value = true;
+      final authorisation = await ref.read(paymentAuthorisationProvider).authorise(
+            context,
+            action: 'send ${amount.formatted()} to $recipient',
+          );
+      if (!context.mounted) return;
+      authorising.value = false;
+
+      if (authorisation != PaymentAuthorisation.granted) return;
+
+      actionTriggered.value = true;
+      await ref.read(transactionActionProvider.notifier).executeTransfer(
+            phoneNumber: recipient,
+            amount: amount.asDouble,
+          );
+    }
+
+    final busy = actionState.isLoading || authorising.value;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -163,18 +192,7 @@ class TransferBottomSheet extends HookConsumerWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: (!isFormValid || actionState.isLoading)
-                  ? null
-                  : () {
-                      HapticFeedback.lightImpact();
-                      actionTriggered.value = true;
-                      final rawAmount = amountController.text.replaceAll(',', '');
-                      final amount = double.parse(rawAmount);
-                      ref.read(transactionActionProvider.notifier).executeTransfer(
-                        phoneNumber: phoneController.text.trim(),
-                        amount: amount,
-                      );
-                    },
+              onPressed: (!isFormValid || busy) ? null : confirmTransfer,
               child: actionState.isLoading
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Text('Send Money'),
