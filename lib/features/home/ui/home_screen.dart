@@ -8,6 +8,7 @@ import '../../transactions/ui/transfer_bottom_sheet.dart';
 import '../../transactions/ui/transaction_list_section.dart';
 import '../providers/balance_obfuscation_provider.dart';
 import 'dashboard_chart_card.dart';
+import 'home_action_button.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -128,47 +129,39 @@ class HomeScreen extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (_) => const DepositBottomSheet(),
-                          );
-                        },
-                        icon: const Icon(Icons.add),
-                        label: const Text('Deposit'),
+                      child: HomeActionButton(
+                        isPrimary: true,
+                        icon: Icons.add,
+                        label: 'Deposit',
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => const DepositBottomSheet(),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (_) => const WithdrawBottomSheet(),
-                          );
-                        },
-                        icon: const Icon(Icons.arrow_downward),
-                        label: const Text('Withdraw'),
+                      child: HomeActionButton(
+                        icon: Icons.arrow_downward,
+                        label: 'Withdraw',
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => const WithdrawBottomSheet(),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (_) => const TransferBottomSheet(),
-                          );
-                        },
-                        icon: const Icon(Icons.send),
-                        label: const Text('Transfer'),
+                      child: HomeActionButton(
+                        icon: Icons.send,
+                        label: 'Transfer',
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => const TransferBottomSheet(),
+                        ),
                       ),
                     ),
                   ],
