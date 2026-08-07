@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import '../models/amount_validation.dart';
 import '../providers/transaction_action_provider.dart';
 import '../providers/transactions_pagination_provider.dart';
 import '../../accounts/providers/directory_search_provider.dart';
@@ -9,30 +10,33 @@ import '../../accounts/ui/directory_skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../../core/utils/currency_input_formatter.dart';
 import '../../../core/utils/ui_feedback.dart';
+import 'available_balance_label.dart';
 
 class TransferBottomSheet extends HookConsumerWidget {
   const TransferBottomSheet({super.key});
+
+  static final RegExp _phonePattern = RegExp(r'^\d{10,15}$');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final phoneController = useTextEditingController();
     final amountController = useTextEditingController();
 
-    final isFormValid = useState(false);
+    final availableBalance = ref.watch(authNotifierProvider).value?.balance;
+
+    final amountProblem = useState<AmountProblem?>(AmountProblem.missing);
+    final isPhoneValid = useState(false);
 
     useEffect(() {
       void validateForm() {
-        final rawAmount = amountController.text.replaceAll(',', '');
-        final amount = double.tryParse(rawAmount) ?? 0;
-        final phone = phoneController.text.trim();
-        final phoneRegex = RegExp(r'^\d{10,15}$');
-        final isValid = amount > 0 && amount <= 10000000 && phoneRegex.hasMatch(phone);
-
-        if (isFormValid.value != isValid) {
-          isFormValid.value = isValid;
-        }
+        amountProblem.value = AmountValidation.problemWith(
+          AmountValidation.parse(amountController.text),
+          available: availableBalance,
+        );
+        isPhoneValid.value = _phonePattern.hasMatch(phoneController.text.trim());
       }
 
+      validateForm();
       phoneController.addListener(validateForm);
       amountController.addListener(validateForm);
 
@@ -40,7 +44,7 @@ class TransferBottomSheet extends HookConsumerWidget {
         phoneController.removeListener(validateForm);
         amountController.removeListener(validateForm);
       };
-    }, [phoneController, amountController]);
+    }, [phoneController, amountController, availableBalance]);
 
     final actionTriggered = useState(false);
 
@@ -63,6 +67,8 @@ class TransferBottomSheet extends HookConsumerWidget {
     final searchResults = ref.watch(directorySearchProvider);
     final actionState = ref.watch(transactionActionProvider);
 
+    final isFormValid = amountProblem.value == null && isPhoneValid.value;
+
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -81,6 +87,11 @@ class TransferBottomSheet extends HookConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
+
+          if (availableBalance != null) ...[
+            AvailableBalanceLabel(balance: availableBalance),
+            const SizedBox(height: 20),
+          ],
 
           TextField(
             controller: phoneController,
@@ -137,9 +148,13 @@ class TransferBottomSheet extends HookConsumerWidget {
             controller: amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [CurrencyInputFormatter()],
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Amount',
               prefixText: '₦ ',
+              errorText: AmountValidation.messageFor(
+                amountProblem.value,
+                available: availableBalance,
+              ),
             ),
           ),
 
@@ -148,7 +163,7 @@ class TransferBottomSheet extends HookConsumerWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: (!isFormValid.value || actionState.isLoading)
+              onPressed: (!isFormValid || actionState.isLoading)
                   ? null
                   : () {
                       HapticFeedback.lightImpact();
