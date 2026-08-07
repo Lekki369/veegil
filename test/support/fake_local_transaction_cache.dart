@@ -1,3 +1,4 @@
+import 'package:hive/hive.dart';
 import 'package:veegil/core/storage/local_transaction_cache.dart';
 import 'package:veegil/core/storage/pending_transaction.dart';
 import 'package:veegil/features/transactions/models/transaction_action.dart';
@@ -7,7 +8,7 @@ class FakeLocalTransactionCache implements LocalTransactionCache {
   final Map<String, PendingTransaction> intents = {};
 
   @override
-  Future<void> init() async {}
+  Future<void> init({HiveAesCipher? cipher}) async {}
 
   @override
   Future<void> saveIntent(PendingTransaction intent) async {
@@ -25,11 +26,16 @@ class FakeLocalTransactionCache implements LocalTransactionCache {
     required int amount,
     String? recipientPhone,
   }) {
+    final oldestReplayable = DateTime.now().subtract(
+      LocalTransactionCache.replayWindow,
+    );
+
     for (final intent in intents.values) {
       if (intent.status != TransactionSyncStatus.pending) continue;
       if (intent.action != action) continue;
       if (intent.amount != amount) continue;
       if (intent.recipientPhone != recipientPhone) continue;
+      if (intent.timestamp.isBefore(oldestReplayable)) continue;
       return intent;
     }
     return null;

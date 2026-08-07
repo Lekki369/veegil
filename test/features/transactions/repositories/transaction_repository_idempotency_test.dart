@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veegil/core/storage/local_transaction_cache.dart';
+import 'package:veegil/core/storage/pending_transaction.dart';
 import 'package:veegil/features/transactions/models/transaction_action.dart';
 import 'package:veegil/features/transactions/models/transaction_sync_status.dart';
 import 'package:veegil/features/transactions/repositories/transaction_repository.dart';
@@ -170,6 +172,46 @@ void main() {
 
       expect(keyOf(httpAdapter.lastRequest), isNot(k));
       expect(cache.intents, hasLength(2));
+    });
+
+    test('an intent older than the replay window is not reused', () async {
+      await cache.saveIntent(
+        PendingTransaction(
+          idempotencyKey: 'stale-key',
+          action: TransactionAction.deposit,
+          amount: 10000,
+          status: TransactionSyncStatus.pending,
+          timestamp: DateTime.now().subtract(
+            LocalTransactionCache.replayWindow + const Duration(minutes: 1),
+          ),
+        ),
+      );
+
+      await repository.deposit(amount: 100.0);
+
+      expect(keyOf(httpAdapter.lastRequest), isNot('stale-key'));
+      expect(cache.intents, hasLength(2));
+      expect(
+        cache.intents['stale-key']!.status,
+        TransactionSyncStatus.pending,
+      );
+    });
+
+    test('an intent inside the replay window is reused', () async {
+      await cache.saveIntent(
+        PendingTransaction(
+          idempotencyKey: 'fresh-key',
+          action: TransactionAction.deposit,
+          amount: 10000,
+          status: TransactionSyncStatus.pending,
+          timestamp: DateTime.now().subtract(const Duration(seconds: 30)),
+        ),
+      );
+
+      await repository.deposit(amount: 100.0);
+
+      expect(keyOf(httpAdapter.lastRequest), 'fresh-key');
+      expect(cache.intents, hasLength(1));
     });
   });
 }

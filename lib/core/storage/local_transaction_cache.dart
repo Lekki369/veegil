@@ -5,10 +5,30 @@ import 'pending_transaction.dart';
 
 class LocalTransactionCache {
   static const String _boxName = 'pending_transactions';
+
+  static const Duration replayWindow = Duration(minutes: 5);
+
   late final Box<Map<dynamic, dynamic>> _box;
 
-  Future<void> init() async {
-    _box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
+  Future<void> init({HiveAesCipher? cipher}) async {
+    _box = await _openOrRecreateBox(cipher);
+  }
+
+  Future<Box<Map<dynamic, dynamic>>> _openOrRecreateBox(
+    HiveAesCipher? cipher,
+  ) async {
+    try {
+      return await Hive.openBox<Map<dynamic, dynamic>>(
+        _boxName,
+        encryptionCipher: cipher,
+      );
+    } catch (_) {
+      await Hive.deleteBoxFromDisk(_boxName);
+      return Hive.openBox<Map<dynamic, dynamic>>(
+        _boxName,
+        encryptionCipher: cipher,
+      );
+    }
   }
 
   Future<void> saveIntent(PendingTransaction intent) async {
@@ -34,6 +54,8 @@ class LocalTransactionCache {
     required int amount,
     String? recipientPhone,
   }) {
+    final oldestReplayable = DateTime.now().subtract(replayWindow);
+
     for (final key in _box.keys) {
       final record = _box.get(key);
       if (record == null) continue;
@@ -43,6 +65,7 @@ class LocalTransactionCache {
       if (intent.action != action) continue;
       if (intent.amount != amount) continue;
       if (intent.recipientPhone != recipientPhone) continue;
+      if (intent.timestamp.isBefore(oldestReplayable)) continue;
 
       return intent;
     }
@@ -62,17 +85,6 @@ class LocalTransactionCache {
     return result;
   }
 
-  PendingTransaction _decode(String key, Map<dynamic, dynamic> record) {
-    return PendingTransaction(
-      idempotencyKey: key,
-      action: TransactionAction.fromString(record['action'] as String),
-      amount: record['amount'] as int,
-      recipientPhone: record['recipientPhone'] as String?,
-      status: TransactionSyncStatus.fromString(record['status'] as String),
-      timestamp: DateTime.parse(record['timestamp'] as String),
-    );
-  }
-
   Future<void> updateIntentStatus(
     String idempotencyKey,
     TransactionSyncStatus status,
@@ -86,5 +98,16 @@ class LocalTransactionCache {
 
   Future<void> clearAll() async {
     await _box.clear();
+  }
+
+  PendingTransaction _decode(String key, Map<dynamic, dynamic> record) {
+    return PendingTransaction(
+      idempotencyKey: key,
+      action: TransactionAction.fromString(record['action'] as String),
+      amount: record['amount'] as int,
+      recipientPhone: record['recipientPhone'] as String?,
+      status: TransactionSyncStatus.fromString(record['status'] as String),
+      timestamp: DateTime.parse(record['timestamp'] as String),
+    );
   }
 }
