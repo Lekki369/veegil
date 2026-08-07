@@ -85,6 +85,13 @@ class DashboardChartCard extends ConsumerWidget {
                           ],
                           width: 100,
                           height: 100,
+                          style: const PieChartStyle(
+                            showLegend: false,
+                            showLabels: false,
+                            showValues: false,
+                            showConnectorLines: false,
+                            backgroundColor: Colors.transparent,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 20),

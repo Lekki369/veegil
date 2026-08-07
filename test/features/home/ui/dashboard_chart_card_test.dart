@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_charts/material_charts.dart';
 import 'package:veegil/core/models/money.dart';
 import 'package:veegil/core/models/pagination/paginated_state.dart';
+import 'package:veegil/features/home/ui/chart_legend_entry.dart';
 import 'package:veegil/features/home/ui/dashboard_chart_card.dart';
 import 'package:veegil/features/transactions/models/transaction_model.dart';
 import 'package:veegil/features/transactions/models/transaction_type.dart';
@@ -118,6 +120,89 @@ void main() {
 
       expect(find.text('Deposits'), findsOneWidget);
       expect(find.text('₦0.00'), findsOneWidget);
+    });
+  });
+
+  group('DashboardChartCard chart chrome', () {
+    Future<PieChartStyle> pumpAndReadStyle(WidgetTester tester) async {
+      await pumpChart(tester, [
+        transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
+        transaction(type: TransactionType.debit, amount: 1000, note: 'withdrawal'),
+      ]);
+      await tester.pumpAndSettle();
+
+      return tester.widget<MaterialPieChart>(find.byType(MaterialPieChart)).style;
+    }
+
+    testWidgets('suppresses the package legend', (tester) async {
+      final style = await pumpAndReadStyle(tester);
+
+      expect(style.showLegend, isFalse);
+    });
+
+    testWidgets('suppresses the slice labels and values', (tester) async {
+      final style = await pumpAndReadStyle(tester);
+
+      expect(style.showLabels, isFalse);
+      expect(style.showValues, isFalse);
+    });
+
+    testWidgets('suppresses the connector lines', (tester) async {
+      final style = await pumpAndReadStyle(tester);
+
+      expect(style.showConnectorLines, isFalse);
+    });
+
+    testWidgets('lets the card surface show through the chart background', (tester) async {
+      final style = await pumpAndReadStyle(tester);
+
+      expect(style.backgroundColor, Colors.transparent);
+    });
+
+    testWidgets('renders the two legend rows the card owns', (tester) async {
+      await pumpChart(tester, [
+        transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
+        transaction(type: TransactionType.debit, amount: 1000, note: 'withdrawal'),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChartLegendEntry), findsNWidgets(2));
+
+      final entries = tester
+          .widgetList<ChartLegendEntry>(find.byType(ChartLegendEntry))
+          .toList();
+      expect(entries.map((entry) => entry.label), ['Deposits', 'Withdrawals']);
+      expect(entries.map((entry) => entry.amount), [
+        Money.fromDouble(5000),
+        Money.fromDouble(1000),
+      ]);
+    });
+
+    testWidgets('renders no chart chrome at all when there is nothing to plot',
+        (tester) async {
+      await pumpChart(tester, []);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MaterialPieChart), findsNothing);
+      expect(find.byType(ChartLegendEntry), findsNothing);
+    });
+
+    testWidgets('does not overflow the legend area at an iPhone-size width',
+        (tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+
+      await pumpChart(tester, [
+        transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
+        transaction(type: TransactionType.debit, amount: 1000, note: 'withdrawal'),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      addTearDown(() => tester.takeException());
+
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     });
   });
 }
