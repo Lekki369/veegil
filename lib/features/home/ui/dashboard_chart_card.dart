@@ -10,6 +10,7 @@ class DashboardChartCard extends ConsumerWidget {
 
   static const String depositNote = 'deposit';
   static const String withdrawalNote = 'withdrawal';
+  static const String transferOutNote = 'transfer_out';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,6 +22,7 @@ class DashboardChartCard extends ConsumerWidget {
       data: (paginatedState) {
         var depositMinorUnits = 0;
         var withdrawalMinorUnits = 0;
+        var transferMinorUnits = 0;
 
         for (final transaction in paginatedState.items) {
           switch (transaction.note) {
@@ -28,12 +30,16 @@ class DashboardChartCard extends ConsumerWidget {
               depositMinorUnits += transaction.amount.minorUnits;
             case withdrawalNote:
               withdrawalMinorUnits += transaction.amount.minorUnits;
+            case transferOutNote:
+              transferMinorUnits += transaction.amount.minorUnits;
           }
         }
 
         final deposits = Money(depositMinorUnits);
         final withdrawals = Money(withdrawalMinorUnits);
-        final total = depositMinorUnits + withdrawalMinorUnits;
+        final transfers = Money(transferMinorUnits);
+        final total =
+            depositMinorUnits + withdrawalMinorUnits + transferMinorUnits;
 
         return Card(
           shape: RoundedRectangleBorder(
@@ -45,7 +51,7 @@ class DashboardChartCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Deposits & Withdrawals',
+                  'Deposits, Withdrawals & Transfers',
                   style: textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -55,7 +61,7 @@ class DashboardChartCard extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      'No deposits or withdrawals yet.',
+                      'No transactions to display yet.',
                       style: textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -67,7 +73,8 @@ class DashboardChartCard extends ConsumerWidget {
                       Semantics(
                         label:
                             'Deposits ${deposits.formatted()}, '
-                            'withdrawals ${withdrawals.formatted()}',
+                            'withdrawals ${withdrawals.formatted()}, '
+                            'transfers ${transfers.formatted()}',
                         child: MaterialPieChart(
                           padding: EdgeInsets.zero,
                           interactive: false,
@@ -81,6 +88,11 @@ class DashboardChartCard extends ConsumerWidget {
                               value: withdrawalMinorUnits / total * 100,
                               label: 'Withdrawals',
                               color: colorScheme.tertiary,
+                            ),
+                            PieChartData(
+                              value: transferMinorUnits / total * 100,
+                              label: 'Transfers',
+                              color: colorScheme.secondary,
                             ),
                           ],
                           width: 100,
@@ -110,6 +122,12 @@ class DashboardChartCard extends ConsumerWidget {
                               color: colorScheme.tertiary,
                               label: 'Withdrawals',
                               amount: withdrawals,
+                            ),
+                            const SizedBox(height: 12),
+                            ChartLegendEntry(
+                              color: colorScheme.secondary,
+                              label: 'Transfers',
+                              amount: transfers,
                             ),
                           ],
                         ),

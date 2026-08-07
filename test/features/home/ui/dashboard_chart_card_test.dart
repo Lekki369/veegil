@@ -47,16 +47,18 @@ void main() {
     );
   }
 
-  group('DashboardChartCard deposit and withdrawal semantics', () {
-    testWidgets('labels the two slices Deposits and Withdrawals', (tester) async {
+  group('DashboardChartCard slice semantics', () {
+    testWidgets('labels the three slices Deposits, Withdrawals and Transfers', (tester) async {
       await pumpChart(tester, [
         transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
         transaction(type: TransactionType.debit, amount: 1000, note: 'withdrawal'),
+        transaction(type: TransactionType.debit, amount: 900, note: 'transfer_out'),
       ]);
       await tester.pumpAndSettle();
 
       expect(find.text('Deposits'), findsOneWidget);
       expect(find.text('Withdrawals'), findsOneWidget);
+      expect(find.text('Transfers'), findsOneWidget);
     });
 
     testWidgets('sums only deposits into the deposit total', (tester) async {
@@ -69,37 +71,60 @@ void main() {
       expect(find.text('₦8,000.00'), findsOneWidget);
     });
 
-    testWidgets('excludes transfers from both totals', (tester) async {
+    testWidgets('includes all three categories when deposits, withdrawals and transfers are all present', (tester) async {
       await pumpChart(tester, [
         transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
         transaction(type: TransactionType.debit, amount: 1000, note: 'withdrawal'),
         transaction(type: TransactionType.debit, amount: 900, note: 'transfer_out'),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Deposits'), findsOneWidget);
+      expect(find.text('Withdrawals'), findsOneWidget);
+      expect(find.text('Transfers'), findsOneWidget);
+      expect(find.text('₦5,000.00'), findsOneWidget);
+      expect(find.text('₦1,000.00'), findsOneWidget);
+      expect(find.text('₦900.00'), findsOneWidget);
+
+      final entries = tester
+          .widgetList<ChartLegendEntry>(find.byType(ChartLegendEntry))
+          .toList();
+      expect(entries.length, 3);
+
+      final colorScheme =
+          Theme.of(tester.element(find.byType(DashboardChartCard))).colorScheme;
+      expect(entries[0].color, colorScheme.primary);
+      expect(entries[1].color, colorScheme.tertiary);
+      expect(entries[2].color, colorScheme.secondary);
+    });
+
+    testWidgets('plots transfers alone when there are only transfers', (tester) async {
+      await pumpChart(tester, [
+        transaction(type: TransactionType.debit, amount: 900, note: 'transfer_out'),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No transactions to display yet.'), findsNothing);
+      expect(find.text('Transfers'), findsOneWidget);
+      expect(find.text('₦900.00'), findsOneWidget);
+    });
+
+    testWidgets('leaves transfers in out of every slice', (tester) async {
+      await pumpChart(tester, [
+        transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
         transaction(type: TransactionType.credit, amount: 700, note: 'transfer_in'),
       ]);
       await tester.pumpAndSettle();
 
       expect(find.text('₦5,000.00'), findsOneWidget);
-      expect(find.text('₦1,000.00'), findsOneWidget);
-      expect(find.textContaining('900'), findsNothing);
       expect(find.textContaining('700'), findsNothing);
-    });
-
-    testWidgets('reports nothing to plot when only transfers exist', (tester) async {
-      await pumpChart(tester, [
-        transaction(type: TransactionType.debit, amount: 900, note: 'transfer_out'),
-        transaction(type: TransactionType.credit, amount: 700, note: 'transfer_in'),
-      ]);
-      await tester.pumpAndSettle();
-
-      expect(find.text('No deposits or withdrawals yet.'), findsOneWidget);
-      expect(find.text('Deposits'), findsNothing);
     });
 
     testWidgets('reports nothing to plot when there are no transactions', (tester) async {
       await pumpChart(tester, []);
       await tester.pumpAndSettle();
 
-      expect(find.text('No deposits or withdrawals yet.'), findsOneWidget);
+      expect(find.text('No transactions to display yet.'), findsOneWidget);
     });
 
     testWidgets('tolerates a null note', (tester) async {
@@ -112,14 +137,16 @@ void main() {
       expect(find.text('₦2,000.00'), findsOneWidget);
     });
 
-    testWidgets('renders a single-sided chart when there are no withdrawals', (tester) async {
+    testWidgets('renders a single-sided chart when there are no withdrawals or transfers', (tester) async {
       await pumpChart(tester, [
         transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
       ]);
       await tester.pumpAndSettle();
 
       expect(find.text('Deposits'), findsOneWidget);
-      expect(find.text('₦0.00'), findsOneWidget);
+      expect(find.text('Withdrawals'), findsOneWidget);
+      expect(find.text('Transfers'), findsOneWidget);
+      expect(find.text('₦0.00'), findsNWidgets(2));
     });
   });
 
@@ -159,22 +186,24 @@ void main() {
       expect(style.backgroundColor, Colors.transparent);
     });
 
-    testWidgets('renders the two legend rows the card owns', (tester) async {
+    testWidgets('renders the three legend rows the card owns', (tester) async {
       await pumpChart(tester, [
         transaction(type: TransactionType.credit, amount: 5000, note: 'deposit'),
         transaction(type: TransactionType.debit, amount: 1000, note: 'withdrawal'),
+        transaction(type: TransactionType.debit, amount: 500, note: 'transfer_out'),
       ]);
       await tester.pumpAndSettle();
 
-      expect(find.byType(ChartLegendEntry), findsNWidgets(2));
+      expect(find.byType(ChartLegendEntry), findsNWidgets(3));
 
       final entries = tester
           .widgetList<ChartLegendEntry>(find.byType(ChartLegendEntry))
           .toList();
-      expect(entries.map((entry) => entry.label), ['Deposits', 'Withdrawals']);
+      expect(entries.map((entry) => entry.label), ['Deposits', 'Withdrawals', 'Transfers']);
       expect(entries.map((entry) => entry.amount), [
         Money.fromDouble(5000),
         Money.fromDouble(1000),
+        Money.fromDouble(500),
       ]);
     });
 
