@@ -8,6 +8,7 @@ import 'core/config/security_config.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/storage/local_transaction_cache.dart';
+import 'core/storage/transaction_cache_cipher.dart';
 import 'core/security/device_integrity_service.dart';
 import 'core/security/secure_initializer.dart';
 import 'features/transactions/providers/transaction_repository_provider.dart';
@@ -22,7 +23,9 @@ void main() async {
   Hive.init(appDir.path);
 
   final transactionCache = LocalTransactionCache();
-  await transactionCache.init();
+  await transactionCache.init(
+    cipher: await TransactionCacheCipher().resolve(),
+  );
 
   final sharedPreferences = await SharedPreferences.getInstance();
 
