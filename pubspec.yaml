@@ -52,6 +52,8 @@ dependencies:
   shared_preferences: ^2.5.5
   freerasp: ^8.1.0
   pretty_dio_logger: ^1.4.0
+  local_auth: ^3.0.2
+  biometric_storage: ^5.0.1
 
 dev_dependencies:
   flutter_test:
