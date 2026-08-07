@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import '../providers/auth_providers.dart';
+import '../providers/session_end_reason_provider.dart';
 import '../../../core/utils/ui_feedback.dart';
+import 'session_ended_sheet.dart';
 
 class LoginScreen extends HookConsumerWidget {
   const LoginScreen({super.key});
@@ -14,6 +16,26 @@ class LoginScreen extends HookConsumerWidget {
     final isSignUp = useState(false);
 
     final authState = ref.watch(authNotifierProvider);
+
+    final sessionEndReason = ref.watch(sessionEndReasonProvider);
+
+    useEffect(() {
+      if (sessionEndReason == null) return null;
+
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!context.mounted) return;
+        ref.read(sessionEndReasonProvider.notifier).clear();
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          isDismissible: false,
+          enableDrag: false,
+          builder: (_) => SessionEndedSheet(reason: sessionEndReason),
+        );
+      });
+
+      return null;
+    }, [sessionEndReason]);
 
     ref.listen(authNotifierProvider, (previous, next) {
       if (next.hasError) {

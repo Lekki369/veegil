@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/secure_token_storage.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/session_keep_alive_ref.dart';
+import '../../../core/security/session_end_reason.dart';
 import '../../../core/models/money.dart';
 import '../repositories/auth_repository.dart';
 import '../models/user_model.dart';
+import 'session_end_reason_provider.dart';
 
 final secureTokenStorageProvider = Provider<SecureTokenStorage>((ref) => SecureTokenStorage());
 
@@ -12,7 +14,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final tokenStorage = ref.watch(secureTokenStorageProvider);
   return ApiClient(
     tokenStorage: tokenStorage,
-    onSessionExpired: () => ref.read(authNotifierProvider.notifier).handleSessionExpired(),
+    onSessionExpired: () => ref
+        .read(authNotifierProvider.notifier)
+        .handleSessionExpired(SessionEndReason.tokenRejected),
   );
 });
 
@@ -68,7 +72,8 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     state = AsyncData(user.copyWith(balance: balance));
   }
 
-  Future<void> handleSessionExpired() async {
+  Future<void> handleSessionExpired(SessionEndReason reason) async {
+    ref.read(sessionEndReasonProvider.notifier).record(reason);
     await _repository.logout();
     state = const AsyncData(null);
     await _releaseSessionPins();

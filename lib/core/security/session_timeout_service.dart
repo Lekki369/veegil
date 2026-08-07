@@ -1,10 +1,22 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 
+import 'session_end_reason.dart';
+
+typedef SessionClock = DateTime Function();
+
 class SessionTimeoutService with WidgetsBindingObserver {
-  SessionTimeoutService._();
+  SessionTimeoutService._({SessionClock? clock})
+      : _now = clock ?? DateTime.now {
+    _lastResetTime = _now();
+  }
 
   static final SessionTimeoutService instance = SessionTimeoutService._();
+
+  @visibleForTesting
+  factory SessionTimeoutService.withClock(SessionClock clock) {
+    return SessionTimeoutService._(clock: clock);
+  }
 
   static const Duration timeoutDuration = Duration(minutes: 5);
 
@@ -12,27 +24,35 @@ class SessionTimeoutService with WidgetsBindingObserver {
 
   static const Duration _debounceInterval = Duration(seconds: 1);
 
+  final SessionClock _now;
+
   Timer? _idleTimer;
   Timer? _absoluteTimer;
   DateTime? _backgroundedAt;
   DateTime? _sessionStartedAt;
-  DateTime _lastResetTime = DateTime.now();
-  VoidCallback? _onSessionExpired;
+  late DateTime _lastResetTime;
+  void Function(SessionEndReason reason)? _onSessionExpired;
   bool _isRunning = false;
 
   bool get isRunning => _isRunning;
 
-  void start({required VoidCallback onSessionExpired}) {
+  void start({
+    required void Function(SessionEndReason reason) onSessionExpired,
+  }) {
     if (_isRunning) return;
 
     _onSessionExpired = onSessionExpired;
     _isRunning = true;
     _backgroundedAt = null;
-    _sessionStartedAt = DateTime.now();
+    _sessionStartedAt = _now();
+    _lastResetTime = _now();
 
     WidgetsBinding.instance.addObserver(this);
     _startTimer(timeoutDuration);
-    _absoluteTimer = Timer(absoluteTimeoutDuration, _expire);
+    _absoluteTimer = Timer(
+      absoluteTimeoutDuration,
+      () => _expire(SessionEndReason.absoluteTimeout),
+    );
   }
 
   void stop() {
@@ -51,7 +71,7 @@ class SessionTimeoutService with WidgetsBindingObserver {
   void resetTimer() {
     if (!_isRunning) return;
 
-    final now = DateTime.now();
+    final now = _now();
     if (now.difference(_lastResetTime) < _debounceInterval) return;
 
     _lastResetTime = now;
@@ -78,7 +98,7 @@ class SessionTimeoutService with WidgetsBindingObserver {
   }
 
   void _onAppBackgrounded() {
-    _backgroundedAt ??= DateTime.now();
+    _backgroundedAt ??= _now();
     _idleTimer?.cancel();
     _idleTimer = null;
     _absoluteTimer?.cancel();
@@ -88,38 +108,40 @@ class SessionTimeoutService with WidgetsBindingObserver {
   void _onAppResumed() {
     if (_backgroundedAt == null) return;
 
-    final now = DateTime.now();
+    final now = _now();
 
     if (_sessionStartedAt != null) {
       final absoluteElapsed = now.difference(_sessionStartedAt!);
       if (absoluteElapsed >= absoluteTimeoutDuration) {
-        _expire();
+        _expire(SessionEndReason.absoluteTimeout);
         return;
       }
-      _absoluteTimer = Timer(absoluteTimeoutDuration - absoluteElapsed, _expire);
+      _absoluteTimer = Timer(
+        absoluteTimeoutDuration - absoluteElapsed,
+        () => _expire(SessionEndReason.absoluteTimeout),
+      );
     }
 
     final elapsed = now.difference(_backgroundedAt!);
     _backgroundedAt = null;
 
     if (elapsed >= timeoutDuration) {
-      _expire();
+      _expire(SessionEndReason.idleTimeout);
     } else {
-      final remaining = timeoutDuration - elapsed;
-      _startTimer(remaining);
+      _startTimer(timeoutDuration - elapsed);
     }
   }
 
   void _startTimer(Duration duration) {
     _idleTimer?.cancel();
-    _idleTimer = Timer(duration, _expire);
+    _idleTimer = Timer(duration, () => _expire(SessionEndReason.idleTimeout));
   }
 
-  void _expire() {
+  void _expire(SessionEndReason reason) {
     if (!_isRunning) return;
 
     final callback = _onSessionExpired;
     stop();
-    callback?.call();
+    callback?.call(reason);
   }
 }
