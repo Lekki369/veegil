@@ -71,7 +71,15 @@ class TransferBottomSheet extends HookConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Transfer Funds', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          Semantics(
+            header: true,
+            child: Text(
+              'Transfer Funds',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
           const SizedBox(height: 20),
 
           TextField(

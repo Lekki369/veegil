@@ -58,11 +58,14 @@ class WithdrawBottomSheet extends HookConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'Withdraw Funds',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+          Semantics(
+            header: true,
+            child: Text(
+              'Withdraw Funds',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
           ),
           const SizedBox(height: 20),
 
@@ -73,6 +76,7 @@ class WithdrawBottomSheet extends HookConsumerWidget {
             decoration: const InputDecoration(
               labelText: 'Amount',
               prefixText: '₦ ',
+              helperText: 'Amount in naira',
             ),
           ),
 

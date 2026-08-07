@@ -58,7 +58,15 @@ class DepositBottomSheet extends HookConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Deposit Funds', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          Semantics(
+            header: true,
+            child: Text(
+              'Deposit Funds',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
           const SizedBox(height: 20),
 
           TextField(
@@ -68,6 +76,7 @@ class DepositBottomSheet extends HookConsumerWidget {
             decoration: const InputDecoration(
               labelText: 'Amount',
               prefixText: '₦ ',
+              helperText: 'Amount in naira',
             ),
           ),
 
