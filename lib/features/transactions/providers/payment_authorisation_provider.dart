@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/security/biometric_result.dart';
+import '../../../core/utils/ui_feedback.dart';
 import '../../auth/providers/biometric_providers.dart';
 import '../ui/password_confirmation_sheet.dart';
 
@@ -24,7 +25,15 @@ class PaymentAuthoriser {
       final result = await _promptForBiometric(action);
 
       if (result.isSuccess) return PaymentAuthorisation.granted;
+
       if (result.isSilent) return PaymentAuthorisation.abandoned;
+
+      if (result.isRejection) {
+        final disabled = await _ref.read(biometricLockoutProvider).recordFailure();
+        if (disabled && context.mounted) {
+          UIFeedback.showError(context, BiometricLockout.message);
+        }
+      }
     }
 
     if (!context.mounted) return PaymentAuthorisation.abandoned;
@@ -34,9 +43,9 @@ class PaymentAuthoriser {
       action: action,
     );
 
-    return confirmed
-        ? PaymentAuthorisation.granted
-        : PaymentAuthorisation.declined;
+    if (!confirmed) return PaymentAuthorisation.declined;
+
+    return PaymentAuthorisation.granted;
   }
 
   Future<BiometricResult> _promptForBiometric(String action) {

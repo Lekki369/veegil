@@ -46,6 +46,63 @@ class BiometricAccountNotifier extends Notifier<String?> {
   }
 }
 
+final biometricFailureCountProvider =
+    NotifierProvider<BiometricFailureCountNotifier, int>(
+  BiometricFailureCountNotifier.new,
+);
+
+class BiometricFailureCountNotifier extends Notifier<int> {
+  static const _key = 'biometric_failure_count';
+
+  @override
+  int build() {
+    return ref.watch(sharedPreferencesProvider).getInt(_key) ?? 0;
+  }
+
+  Future<int> increment() async {
+    final next = state + 1;
+    state = next;
+    await ref.read(sharedPreferencesProvider).setInt(_key, next);
+    return next;
+  }
+
+  Future<void> clear() async {
+    if (state == 0) return;
+
+    state = 0;
+    await ref.read(sharedPreferencesProvider).remove(_key);
+  }
+}
+
+final biometricLockoutProvider = Provider<BiometricLockout>(
+  BiometricLockout.new,
+);
+
+class BiometricLockout {
+  BiometricLockout(this._ref);
+
+  static const int allowedFailures = 5;
+
+  static const String message =
+      'For security purposes, biometrics has been disabled.';
+
+  final Ref _ref;
+
+  Future<bool> recordFailure() async {
+    final failures =
+        await _ref.read(biometricFailureCountProvider.notifier).increment();
+
+    if (failures < allowedFailures) return false;
+
+    await _ref.read(biometricEnrolmentProvider).forget();
+    return true;
+  }
+
+  Future<void> recordSuccess() {
+    return _ref.read(biometricFailureCountProvider.notifier).clear();
+  }
+}
+
 final biometricEnrolmentProvider = Provider<BiometricEnrolment>(
   BiometricEnrolment.new,
 );
@@ -68,6 +125,7 @@ class BiometricEnrolment {
 
     await _ref.read(biometricAccountProvider.notifier).remember(phoneNumber);
     await _ref.read(biometricEnabledProvider.notifier).enable();
+    await _ref.read(biometricFailureCountProvider.notifier).clear();
 
     return saved;
   }

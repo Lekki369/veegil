@@ -7,6 +7,7 @@ import '../providers/payment_authorisation_provider.dart';
 import '../providers/transaction_action_provider.dart';
 import '../providers/transactions_pagination_provider.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../auth/providers/biometric_providers.dart';
 import '../../../core/utils/currency_input_formatter.dart';
 import '../../../core/utils/ui_feedback.dart';
 import 'available_balance_label.dart';
@@ -46,6 +47,7 @@ class WithdrawBottomSheet extends HookConsumerWidget {
         actionTriggered.value = false;
         UIFeedback.showSuccess(context, 'Withdrawal completed successfully.');
 
+        ref.read(biometricLockoutProvider).recordSuccess();
         ref.invalidate(transactionsPaginationProvider);
         ref.invalidate(authNotifierProvider);
         Navigator.of(context).pop();

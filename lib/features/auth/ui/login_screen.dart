@@ -159,9 +159,19 @@ class LoginScreen extends HookConsumerWidget {
                     OutlinedButton.icon(
                       onPressed: authState.isLoading
                           ? null
-                          : () => ref
-                              .read(authNotifierProvider.notifier)
-                              .loginWithBiometrics(),
+                          : () async {
+                              final unlock = await ref
+                                  .read(authNotifierProvider.notifier)
+                                  .loginWithBiometrics();
+
+                              if (!unlock.biometricsDisabled) return;
+                              if (!context.mounted) return;
+
+                              UIFeedback.showError(
+                                context,
+                                BiometricLockout.message,
+                              );
+                            },
                       icon: const Icon(Icons.fingerprint),
                       label: const Text('Log in with biometrics'),
                     ),

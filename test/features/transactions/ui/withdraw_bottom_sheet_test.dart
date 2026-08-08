@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:veegil/core/models/money.dart';
 import 'package:veegil/features/auth/models/user_model.dart';
 import 'package:veegil/features/auth/providers/auth_providers.dart';
+import 'package:veegil/features/home/providers/balance_obfuscation_provider.dart';
 import 'package:veegil/features/transactions/models/transaction_action.dart';
 import 'package:veegil/features/transactions/models/transaction_sync_status.dart';
 import 'package:veegil/features/transactions/providers/payment_authorisation_provider.dart';
@@ -48,9 +49,12 @@ void main() {
     UserModel? user,
     PaymentAuthoriser? authoriser,
   }) async {
+    final preferences = await SharedPreferences.getInstance();
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
           transactionRepositoryProvider.overrideWithValue(repository),
           authNotifierProvider.overrideWith(() => FakeAuthNotifier(user)),
           paymentAuthorisationProvider.overrideWithValue(

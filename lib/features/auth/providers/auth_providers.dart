@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/secure_token_storage.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/session_keep_alive_ref.dart';
+import '../../../core/security/biometric_result.dart';
 import '../../../core/security/session_end_reason.dart';
+import '../models/biometric_unlock.dart';
 import 'biometric_providers.dart';
 import 'remembered_phone_provider.dart';
 import '../../../core/models/money.dart';
@@ -66,6 +68,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     final phoneNumber = state.value?.phoneNumber;
     if (phoneNumber == null) return;
 
+    await ref.read(biometricLockoutProvider).recordSuccess();
     await ref.read(biometricEnrolmentProvider).forgetUnlessAccountIs(phoneNumber);
 
     final remembered = ref.read(rememberedPhoneProvider);
@@ -88,19 +91,28 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     await _releaseSessionPins();
   }
 
-  Future<bool> loginWithBiometrics() async {
+  Future<BiometricUnlock> loginWithBiometrics() async {
     final phone = ref.read(biometricAccountProvider);
-    if (phone == null) return false;
+    if (phone == null) return const BiometricUnlock(handled: false);
 
     final unlocked = await ref
         .read(sessionTimeoutServiceProvider)
         .suppressWhile(() => ref.read(biometricCredentialStoreProvider).read());
 
     final password = unlocked.password;
-    if (password == null) return unlocked.result.isSilent;
+    if (password == null) return _rejected(unlocked.result);
 
     await login(phone, password);
-    return true;
+    return const BiometricUnlock(handled: true);
+  }
+
+  Future<BiometricUnlock> _rejected(BiometricResult result) async {
+    if (!result.isRejection) {
+      return BiometricUnlock(handled: result.isSilent);
+    }
+
+    final disabled = await ref.read(biometricLockoutProvider).recordFailure();
+    return BiometricUnlock(handled: false, biometricsDisabled: disabled);
   }
 
   void syncBalance(Money balance) {

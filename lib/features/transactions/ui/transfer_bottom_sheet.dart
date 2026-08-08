@@ -9,6 +9,7 @@ import '../providers/transactions_pagination_provider.dart';
 import '../../accounts/providers/directory_search_provider.dart';
 import '../../accounts/ui/directory_skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../auth/providers/biometric_providers.dart';
 import '../../../core/utils/currency_input_formatter.dart';
 import '../../../core/utils/ui_feedback.dart';
 import 'available_balance_label.dart';
@@ -57,6 +58,8 @@ class TransferBottomSheet extends HookConsumerWidget {
       } else if (next.hasValue && previous?.isLoading == true) {
         actionTriggered.value = false;
         UIFeedback.showSuccess(context, 'Transfer completed successfully.');
+
+        ref.read(biometricLockoutProvider).recordSuccess();
         ref.invalidate(transactionsPaginationProvider);
         ref.invalidate(authNotifierProvider);
         Navigator.of(context).pop();
