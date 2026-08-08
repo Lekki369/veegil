@@ -2,6 +2,8 @@
 
 **Awomewe Olamilekan Oluwatobiloba**
 
+[![Download APK](https://img.shields.io/badge/Download-Android_APK-green?style=for-the-badge&logo=android)](https://drive.google.com/file/d/1L8LePctKrj2-p8vUQ4H5pUHVvtUgzIgX/view?usp=sharing)
+
 ## Description
 
 A mobile banking client for the Veegil assessment, written in Flutter against the
