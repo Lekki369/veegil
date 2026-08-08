@@ -85,7 +85,6 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
   }
 
   Future<void> logout() async {
-    await ref.read(biometricEnrolmentProvider).forget();
     await _repository.logout();
     state = const AsyncData(null);
     await _releaseSessionPins();

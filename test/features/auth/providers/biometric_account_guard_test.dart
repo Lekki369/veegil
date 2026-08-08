@@ -114,11 +114,26 @@ void main() {
   });
 
   group('Biometric enrolment on logout', () {
-    test('leaves no credential behind for the next account', () async {
+    test('survives so the same account can unlock next time', () async {
       adapter.responseBody = loginBodyFor('08134763507');
       final container = await containerWith(enrolledToA);
 
       await container.read(authNotifierProvider.notifier).logout();
+
+      expect(store.storedPassword, 'account-a-password');
+      expect(container.read(biometricEnabledProvider), isTrue);
+      expect(container.read(biometricAccountProvider), '08134763507');
+    });
+
+    test('is dropped when a different account logs in afterwards', () async {
+      adapter.responseBody = loginBodyFor('08100177435');
+      final container = await containerWith(enrolledToA);
+      container.listen(authNotifierProvider, (_, _) {});
+
+      await container.read(authNotifierProvider.notifier).logout();
+      await container
+          .read(authNotifierProvider.notifier)
+          .login('08100177435', 'account-b-password');
 
       expect(store.storedPassword, isNull);
       expect(container.read(biometricEnabledProvider), isFalse);
