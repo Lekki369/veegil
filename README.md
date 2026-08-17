@@ -116,7 +116,7 @@ fallback.
 
 ## Tests
 
-**193 tests, all passing.** `flutter analyze` reports no issues.
+**434 tests, all passing.** `flutter analyze` reports no issues.
 
 ```bash
 flutter analyze
