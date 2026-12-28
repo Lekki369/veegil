@@ -330,19 +330,14 @@ Stated plainly, because an overclaim costs more than an omission.
   arbiter: if the local figure is stale, the request goes out, comes back
   `INSUFFICIENT_FUNDS`, and the app corrects the displayed balance from the
   error body rather than pretending it was right.
-- **Biometric login is not offered; biometrics authorise payments only.** Signing
-  in always takes the password, because the token lives in memory and dies with
-  the process — there is no session for a biometric to unlock at launch. Offering
-  it would mean storing the password to replay, which is a materially worse
-  trade than the one it saves.
-- **Biometric enrolment changes are handled by the OS prompt, not by us.** Adding
-  a new face or fingerprint does not invalidate anything on our side, since
-  nothing is stored behind the biometric; the prompt simply reflects whatever the
-  device currently accepts.
+- **Biometric login stores the account password.** The token lives in memory and
+  dies with the process, so a biometric unlock has to sign in again. The password
+  is kept in hardware-backed storage and only if the user opts in. Without
+  biometric login, no credential is stored.
 - **iOS is configured but not adapted.** Material 3 throughout; no Cupertino
   widgets.
 - **The chart categorises by transaction note.** Deposits and withdrawals are
   summed by matching the note field, matching the brief's "deposit and withdrawal
   history" wording rather than a credit/debit split.
 - Single currency (NGN), no localization or multi-currency support.
-- No push notifications, biometric login, or transaction detail screen.
+- No push notifications or transaction detail screen.
